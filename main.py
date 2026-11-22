@@ -1,4 +1,4 @@
-"""Self-improving, trend-aware daily 6:00 AM IST YouTube Shorts autopilot."""
+"""Pro V6 Self-Learning Growth Autopilot: 6 AM IST Public Upload + Hook A/B + Viral Part-2 + Trending RSS + Telegram Digest."""
 
 import argparse
 import json
@@ -9,12 +9,13 @@ from src.analyze_performance import analyze_channel_performance, load_history, s
 from src.fetch_trending import fetch_trending_headlines
 from src.generate_script import generate_short_script, load_used_topics, save_used_topic
 from src.generate_voice import generate_voiceover
+from src.notify_telegram import send_telegram_report
 from src.render_video import render_short_video
 from src.upload_youtube import upload_short
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Daily 6:00 AM IST Trend-Aware Self-Improving YouTube Shorts Autopilot")
+    parser = argparse.ArgumentParser(description="Daily 6 AM IST Self-Learning YouTube Shorts Growth Engine")
     parser.add_argument("--dry-run", action="store_true", help="Generate video locally without uploading to YouTube")
     parser.add_argument("--config", default="config.json", help="Path to config.json")
     args = parser.parse_args()
@@ -31,19 +32,21 @@ def main() -> None:
     preset = config["presets"][preset_name]
     video_cfg = config["video"]
 
-    print("[1/6] Analyzing past uploaded Shorts (views, likes, comments)...")
-    analytics_feedback = analyze_channel_performance(history_path=history_path, report_path=report_path)
+    print("[1/7] Running Analytics, Hook A/B Selector & Viral Part-2 Detector...")
+    strategy = analyze_channel_performance(history_path=history_path, report_path=report_path)
+    chosen_hook = strategy["chosen_hook"]
+    part2_target = strategy["part2_target"]
+    print(f"      Hook A/B selected: {chosen_hook} | Part-2 trigger: {part2_target['topic'] if part2_target else 'None'}")
 
     used_topics = load_used_topics(used_topics_path)
-    print("[2/6] Fetching fresh trending USA consumer/pricing/tech RSS headlines...")
-    trending_context = fetch_trending_headlines(used_topics=used_topics, max_items=6)
-    print(f"      Trending headlines loaded: {'yes' if trending_context else 'fallback to evergreen'}")
+    print("[2/7] Fetching fresh trending USA consumer/pricing/tech RSS headlines...")
+    trending_context = "" if part2_target else fetch_trending_headlines(used_topics=used_topics, max_items=6)
 
-    print(f"[3/6] Generating trend-aware 2D Cinema script ({preset_name})...")
+    print(f"[3/7] Generating self-improved 2D Cinema script ({preset_name})...")
     meta = generate_short_script(
         config=config,
         used_topics=used_topics,
-        analytics_feedback=analytics_feedback,
+        analytics_feedback=strategy["feedback_text"],
         trending_context=trending_context,
     )
     print(f"      Topic: {meta['topic']}")
@@ -54,7 +57,7 @@ def main() -> None:
     captions_path = out_dir / f"captions_{stamp}.json"
     video_path = out_dir / f"short_{stamp}.mp4"
 
-    print("[4/6] Generating neural voiceover & word-level captions via edge-tts...")
+    print("[4/7] Generating neural voiceover & word-level captions via edge-tts...")
     captions = generate_voiceover(
         script_text=meta["script"],
         mp3_path=mp3_path,
@@ -65,7 +68,7 @@ def main() -> None:
         max_words_per_caption=video_cfg.get("max_words_per_caption", 3),
     )
 
-    print("[5/6] Rendering 1080x1920 2D Paper-Cutout Cinema video + sidechain BGM + SFX...")
+    print("[5/7] Rendering 1080x1920 2D Paper-Cutout Cinema video + sidechain BGM + SFX...")
     render_short_video(
         audio_path=mp3_path,
         captions=captions,
@@ -81,10 +84,10 @@ def main() -> None:
     )
 
     if args.dry_run:
-        print("[6/6] Dry-run enabled — skipping YouTube upload.")
+        print("[6/7] Dry-run enabled — skipping YouTube upload & Telegram report.")
         return
 
-    print("[6/6] Uploading PUBLIC Short to YouTube via YouTube Data API v3...")
+    print("[6/7] Uploading PUBLIC Short to YouTube via YouTube Data API v3...")
     merged_tags = list(dict.fromkeys(meta.get("tags", []) + preset.get("default_tags", [])))[:15]
     result = upload_short(
         video_path=video_path,
@@ -98,12 +101,19 @@ def main() -> None:
     save_used_topic(used_topics_path, meta["topic"])
 
     history = load_history(history_path)
+    if part2_target:
+        for item in history:
+            if item.get("video_id") == part2_target.get("video_id"):
+                item["part2_created"] = True
     history.append(
         {
             "video_id": result.get("video_id", ""),
             "url": result.get("url", ""),
             "topic": meta["topic"],
             "title": meta["title"],
+            "hook_style": chosen_hook,
+            "is_part2": bool(part2_target),
+            "part2_created": False,
             "uploaded_at": datetime.now(timezone.utc).isoformat(),
             "views": 0,
             "likes": 0,
@@ -112,7 +122,18 @@ def main() -> None:
         }
     )
     save_history(history_path, history)
-    print(f"      Uploaded successfully: {result['url']} (privacy={result['privacy_status']})")
+
+    print("[7/7] Sending daily morning Telegram report (if configured)...")
+    send_telegram_report(
+        title=meta["title"],
+        topic=meta["topic"],
+        url=result.get("url", ""),
+        hook_style=chosen_hook,
+        is_part2=bool(part2_target),
+        best_hook=strategy["best_hook"],
+        totals=strategy["totals"],
+    )
+    print(f"      Done! Live URL: {result['url']} (privacy={result['privacy_status']})")
 
 
 if __name__ == "__main__":
