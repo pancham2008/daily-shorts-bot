@@ -1,0 +1,19 @@
+{
+  "updated_at": "2026-11-22T19:23:24.012165+00:00",
+  "total_videos": 0,
+  "total_views": 0,
+  "total_likes": 0,
+  "total_comments": 0,
+  "best_hook_style": "dollar_shock",
+  "today_hook_style": "dollar_shock",
+  "hook_avg_scores": {
+    "dollar_shock": 0.0,
+    "brand_expose": 0.0,
+    "urgent_warning": 0.0,
+    "paradox_question": 0.0,
+    "secret_rule": 0.0
+  },
+  "viral_part2_target": null,
+  "top_performing": [],
+  "underperforming": []
+}

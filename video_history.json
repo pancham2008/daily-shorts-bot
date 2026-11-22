@@ -1,3 +1,18 @@
 {
-  "videos": []
+  "videos": [
+    {
+      "video_id": "fjSI5nigKbM",
+      "url": "https://www.youtube.com/shorts/fjSI5nigKbM",
+      "topic": "Video Doorbell Subscription Trap",
+      "title": "The $200 Doorbell That Costs $1,200 #Shorts",
+      "hook_style": "dollar_shock",
+      "is_part2": false,
+      "part2_created": false,
+      "uploaded_at": "2026-11-22T19:25:42.753855+00:00",
+      "views": 0,
+      "likes": 0,
+      "comments": 0,
+      "score": 0
+    }
+  ]
 }
