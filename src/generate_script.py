@@ -1,4 +1,4 @@
-"""Generate a fresh, non-repeating 2D animated YouTube Short script & scene plan via Groq Free Tier."""
+"""Generate a fast-paced 10-scene 2D animated YouTube Short script with topic-specific visual data."""
 
 import json
 import os
@@ -7,14 +7,14 @@ from pathlib import Path
 from typing import Any
 
 VALID_VISUALS = [
-    "stick_think",
-    "price_bars",
+    "puppet_hook",
+    "dynamic_bars",
+    "fee_receipt",
+    "real_brain",
     "money_drain",
-    "brain_hack",
-    "fake_timer",
+    "alarm_clock",
     "phone_trap",
-    "graph_spike",
-    "trap_shield",
+    "hero_shield",
 ]
 
 
@@ -42,7 +42,7 @@ def _call_groq(api_key: str, prompt: str) -> str:
                 "messages": [
                     {
                         "role": "system",
-                        "content": "You are an elite 2D animated YouTube Shorts scriptwriter. Always reply with strictly valid JSON.",
+                        "content": "You are a viral YouTube Shorts retention writer. Always reply with strictly valid JSON.",
                     },
                     {"role": "user", "content": prompt},
                 ],
@@ -56,7 +56,7 @@ def _call_groq(api_key: str, prompt: str) -> str:
             headers={
                 "Authorization": f"Bearer {api_key}",
                 "Content-Type": "application/json",
-                "User-Agent": "daily-shorts-bot/2.0",
+                "User-Agent": "daily-shorts-bot/3.0",
             },
             method="POST",
         )
@@ -82,33 +82,30 @@ def generate_short_script(config: dict[str, Any], used_topics: list[str]) -> dic
     recent_topics = used_topics[-60:]
     avoid_block = "\n".join(f"- {t}" for t in recent_topics) if recent_topics else "None yet."
 
-    prompt = f"""Create ONE brand-new 2D animated YouTube Short concept, voiceover script, and 6-scene animation storyboard.
+    prompt = f"""Create ONE high-retention 2D animated YouTube Short concept, voiceover script, and 10 fast-paced visual beats.
 
 Niche & Style:
 {niche_desc}
 
 Language: {language}
 
-Previously used topics (DO NOT repeat or closely duplicate any of these):
+Previously used topics (DO NOT repeat any of these):
 {avoid_block}
 
 Rules:
-1. First sentence must be an immediate 2-second scroll-stopping hook (no "Hey guys", no "Welcome back").
+1. First sentence MUST be a 2-second curiosity hook (no "Hey guys", no "Welcome").
 2. Spoken script must be pure narration text ready for TTS (no stage directions, no brackets, no emojis, no markdown).
-3. Target 48 to 65 seconds spoken duration (125 to 155 words).
-4. Title must be under 75 characters, punchy, and end with #Shorts.
-5. Provide exactly 6 scenes in chronological order matching the script beats. Each scene must choose "visual" strictly from:
-   {", ".join(VALID_VISUALS)}
-   and include a crisp 2-4 word uppercase "label" (e.g., "THE DECOY TRAP", "HOW YOUR BRAIN REACTS", "HOW TO BEAT IT").
+3. Keep it tight: 115 to 140 spoken words (35 to 45 seconds total).
+4. Title under 75 characters, ending with #Shorts.
+5. Provide EXACTLY 10 scenes in chronological order matching the script. NEVER repeat the same "visual" twice in a row.
+   Choose "visual" strictly from: {", ".join(VALID_VISUALS)}.
+   Each scene object must have:
+   - "visual": one of the allowed names above
+   - "callout": punchy 2-3 word uppercase badge specific to THAT beat (e.g., "+30% HIDDEN FEE", "LOSS BIAS", "CHECK BREAKDOWN")
+   - "items": ONLY for "dynamic_bars" or "fee_receipt" — list of 3 short [label, value] pairs matching THIS EXACT topic (e.g., [["BASE", "$199"], ["FEE", "+$55"], ["TOTAL", "$254"]]). For other visuals pass [].
 
 Return strictly valid JSON with keys:
-- "topic": short unique topic name (3-8 words)
-- "title": YouTube Shorts title (under 75 chars, ending with #Shorts)
-- "hook_headline": 3-6 word uppercase hook banner for the top of the video
-- "script": full clean spoken voiceover text
-- "description": 2-3 sentence YouTube description with 3-5 relevant hashtags
-- "tags": list of 6-10 concise YouTube keyword tags (no # symbol)
-- "scenes": list of 6 objects, each with "visual" and "label"
+"topic", "title", "hook_headline", "script", "description", "tags", "scenes"
 """
 
     if api_key.startswith("gsk_"):
@@ -121,10 +118,7 @@ Return strictly valid JSON with keys:
         response = client.models.generate_content(
             model=config.get("gemini_model", "gemini-2.5-flash"),
             contents=prompt,
-            config=types.GenerateContentConfig(
-                response_mime_type="application/json",
-                temperature=0.9,
-            ),
+            config=types.GenerateContentConfig(response_mime_type="application/json", temperature=0.9),
         )
         raw_text = (response.text or "").strip()
 
@@ -137,26 +131,37 @@ Return strictly valid JSON with keys:
             raise ValueError(f"LLM response missing required field: {key}")
 
     raw_scenes = data.get("scenes") or []
-    cleaned_scenes = []
-    for idx, sc in enumerate(raw_scenes[:6]):
+    cleaned: list[dict[str, Any]] = []
+    prev_vis = None
+    for idx, sc in enumerate(raw_scenes[:10]):
         vis = sc.get("visual", "") if isinstance(sc, dict) else ""
-        lbl = sc.get("label", "") if isinstance(sc, dict) else ""
-        if vis not in VALID_VISUALS:
-            vis = VALID_VISUALS[idx % len(VALID_VISUALS)]
-        cleaned_scenes.append({"visual": vis, "label": (lbl or f"PART {idx + 1}").upper()[:28]})
+        callout = sc.get("callout", "") if isinstance(sc, dict) else ""
+        items = sc.get("items", []) if isinstance(sc, dict) else []
+        if vis not in VALID_VISUALS or vis == prev_vis:
+            candidates = [v for v in VALID_VISUALS if v != prev_vis]
+            vis = candidates[idx % len(candidates)]
+        prev_vis = vis
+        cleaned.append(
+            {
+                "visual": vis,
+                "callout": str(callout or f"STEP {idx + 1}").upper()[:22],
+                "items": items if isinstance(items, list) else [],
+            }
+        )
 
-    if not cleaned_scenes:
-        cleaned_scenes = [
-            {"visual": "stick_think", "label": "THE HIDDEN HOOK"},
-            {"visual": "price_bars", "label": "THE PRICING TRAP"},
-            {"visual": "brain_hack", "label": "BRAIN PSYCHOLOGY"},
-            {"visual": "money_drain", "label": "WHERE YOUR MONEY GOES"},
-            {"visual": "phone_trap", "label": "DARK PATTERNS"},
-            {"visual": "trap_shield", "label": "HOW TO BEAT IT"},
+    if len(cleaned) < 6:
+        cleaned = [
+            {"visual": "puppet_hook", "callout": "WAIT A SECOND", "items": []},
+            {"visual": "fee_receipt", "callout": "HIDDEN CHARGE", "items": [["BASE", "$100"], ["FEE", "+$28"], ["TOTAL", "$128"]]},
+            {"visual": "real_brain", "callout": "BRAIN BIAS", "items": []},
+            {"visual": "money_drain", "callout": "SILENT DRAIN", "items": []},
+            {"visual": "alarm_clock", "callout": "FAKE URGENCY", "items": []},
+            {"visual": "phone_trap", "callout": "FINE PRINT", "items": []},
+            {"visual": "dynamic_bars", "callout": "REAL COST", "items": [["LISTED", "$100"], ["EXTRA", "+$28"], ["PAID", "$128"]]},
+            {"visual": "hero_shield", "callout": "BEAT THE TRAP", "items": []},
         ]
-    data["scenes"] = cleaned_scenes
+    data["scenes"] = cleaned
 
     if "#shorts" not in data["title"].lower():
         data["title"] = f"{data['title'][:66].strip()} #Shorts"
-
     return data
