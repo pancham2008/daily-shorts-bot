@@ -55,6 +55,6 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add used_topics.json video_history.json performance_report.json
+          git add used_topics.json video_history.json performance_report.json strategy_memory.json replied_comments.json
           git diff --staged --quiet || git commit -m "chore: log daily short & analytics report"
           git push
