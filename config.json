@@ -3,8 +3,8 @@
   "custom_niche": "",
   "language": "English",
   "voice": "en-US-AndrewMultilingualNeural",
-  "voice_rate": "-2%",
-  "voice_pitch": "-2Hz",
+  "voice_rate": "+8%",
+  "voice_pitch": "+0Hz",
   "privacy_status": "private",
   "category_id": "27",
   "made_for_kids": false,
@@ -15,12 +15,12 @@
     "fps": 24,
     "max_words_per_caption": 3,
     "brand_tag": "@PanchamDocs",
-    "bgm_volume": 0.16
+    "bgm_volume": 0.14
   },
   "presets": {
     "money_traps": {
       "badge": "HIDDEN MONEY TRAP",
-      "niche_prompt": "Behavioral economics, hidden corporate pricing traps, subscription dark patterns, bank/airline fee tricks, and everyday digital/money scams explained like a punchy 2D animated explainer. Expose ONE concrete real-world trick every viewer encounters, explain why the human brain falls for it, and end with a 1-sentence way to beat it. 120 to 150 spoken words.",
+      "niche_prompt": "Behavioral economics, hidden corporate pricing traps, subscription dark patterns, bank/airline fee tricks, and everyday digital/money scams explained like a fast-paced viral 2D animated Short. Expose ONE concrete real-world trick every viewer encounters, explain why the brain falls for it, and end with a crisp 1-sentence way to beat it. 115 to 140 punchy spoken words (fast 35-45 second Short).",
       "default_tags": [
         "Shorts",
         "MoneyPsychology",
