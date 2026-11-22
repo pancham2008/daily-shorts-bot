@@ -1,4 +1,4 @@
-"""End-to-end daily YouTube Shorts generator & uploader."""
+"""End-to-end daily 2D animated YouTube Shorts generator & uploader."""
 
 import argparse
 import json
@@ -12,7 +12,7 @@ from src.upload_youtube import upload_short
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Daily ₹0 YouTube Shorts Automation")
+    parser = argparse.ArgumentParser(description="Daily Zero-Cost 2D Animated YouTube Shorts Automation")
     parser.add_argument("--dry-run", action="store_true", help="Generate video locally without uploading to YouTube")
     parser.add_argument("--config", default="config.json", help="Path to config.json")
     args = parser.parse_args()
@@ -23,11 +23,11 @@ def main() -> None:
     out_dir = root / "output"
     out_dir.mkdir(parents=True, exist_ok=True)
 
-    preset_name = config.get("preset", "horror")
+    preset_name = config.get("preset", "money_traps")
     preset = config["presets"][preset_name]
     video_cfg = config["video"]
 
-    print(f"[1/4] Generating fresh topic & script ({preset_name}) via Gemini Free Tier...")
+    print(f"[1/4] Generating fresh 2D animated script & scenes ({preset_name})...")
     used_topics = load_used_topics(used_topics_path)
     meta = generate_short_script(config=config, used_topics=used_topics)
     print(f"      Topic: {meta['topic']}")
@@ -38,18 +38,18 @@ def main() -> None:
     captions_path = out_dir / f"captions_{stamp}.json"
     video_path = out_dir / f"short_{stamp}.mp4"
 
-    print("[2/4] Generating neural voiceover & synced word captions via edge-tts...")
+    print("[2/4] Generating neural voiceover & synced captions via edge-tts...")
     captions = generate_voiceover(
         script_text=meta["script"],
         mp3_path=mp3_path,
         captions_json_path=captions_path,
         voice=config.get("voice", "en-US-AndrewMultilingualNeural"),
-        rate=config.get("voice_rate", "-4%"),
-        pitch=config.get("voice_pitch", "-2Hz"),
+        rate=config.get("voice_rate", "+2%"),
+        pitch=config.get("voice_pitch", "+0Hz"),
         max_words_per_caption=video_cfg.get("max_words_per_caption", 4),
     )
 
-    print("[3/4] Rendering 1080x1920 vertical video via Pillow + NumPy + FFmpeg...")
+    print("[3/4] Rendering 1080x1920 2D animated video via Pillow + NumPy + FFmpeg...")
     render_short_video(
         audio_path=mp3_path,
         captions=captions,
@@ -57,9 +57,12 @@ def main() -> None:
         badge_text=preset["badge"],
         hook_headline=meta["hook_headline"],
         brand_tag=video_cfg.get("brand_tag", "@PanchamDocs"),
-        accent_hex=preset["accent_hex"],
-        bg_top_hex=preset["bg_top_hex"],
-        bg_bottom_hex=preset["bg_bottom_hex"],
+        scenes=meta.get("scenes", []),
+        accent_hex=preset.get("accent_hex", "#F59E0B"),
+        secondary_hex=preset.get("secondary_hex", "#38BDF8"),
+        alert_hex=preset.get("alert_hex", "#EF4444"),
+        bg_top_hex=preset.get("bg_top_hex", "#070B14"),
+        bg_bottom_hex=preset.get("bg_bottom_hex", "#111827"),
         width=video_cfg.get("width", 1080),
         height=video_cfg.get("height", 1920),
         fps=video_cfg.get("fps", 30),
@@ -78,7 +81,7 @@ def main() -> None:
         description=meta["description"],
         tags=merged_tags,
         privacy_status=config.get("privacy_status", "private"),
-        category_id=config.get("category_id", "24"),
+        category_id=config.get("category_id", "27"),
         made_for_kids=config.get("made_for_kids", False),
     )
     save_used_topic(used_topics_path, meta["topic"])

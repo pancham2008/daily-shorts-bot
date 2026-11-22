@@ -1,12 +1,12 @@
 {
-  "preset": "horror",
+  "preset": "money_traps",
   "custom_niche": "",
   "language": "English",
   "voice": "en-US-AndrewMultilingualNeural",
-  "voice_rate": "-4%",
-  "voice_pitch": "-2Hz",
+  "voice_rate": "+2%",
+  "voice_pitch": "+0Hz",
   "privacy_status": "private",
-  "category_id": "24",
+  "category_id": "27",
   "made_for_kids": false,
   "gemini_model": "gemini-2.5-flash",
   "video": {
@@ -17,46 +17,53 @@
     "brand_tag": "@PanchamDocs"
   },
   "presets": {
-    "horror": {
-      "badge": "PSYCHOLOGICAL HORROR",
-      "accent_hex": "#E11D48",
-      "bg_top_hex": "#07070B",
-      "bg_bottom_hex": "#16070D",
-      "niche_prompt": "Original 100% fictional adult psychological horror micro-story (audio-first, eerie realism, auditory/perceptual uncanny twist, zero cheap jump scares, zero gore). 120 to 165 spoken words.",
+    "money_traps": {
+      "badge": "HIDDEN MONEY TRAP",
+      "accent_hex": "#F59E0B",
+      "secondary_hex": "#38BDF8",
+      "alert_hex": "#EF4444",
+      "bg_top_hex": "#070B14",
+      "bg_bottom_hex": "#111827",
+      "niche_prompt": "Behavioral economics, hidden corporate pricing traps, subscription dark patterns, bank/airline fee tricks, and everyday digital/money scams explained like a sharp 2D animated explainer. Expose ONE concrete real-world trick every viewer encounters, explain why the human brain falls for it, and end with a 1-sentence way to beat it. 125 to 155 spoken words.",
       "default_tags": [
         "Shorts",
-        "PsychologicalHorror",
-        "HorrorStory",
-        "Creepy",
-        "AudioHorror"
+        "MoneyPsychology",
+        "PricingTraps",
+        "BehavioralEconomics",
+        "SmartMoney",
+        "Animation"
       ]
     },
     "documentary": {
-      "badge": "DARK DOCUMENTARY",
-      "accent_hex": "#F59E0B",
-      "bg_top_hex": "#080B10",
+      "badge": "HIDDEN MYSTERY",
+      "accent_hex": "#38BDF8",
+      "secondary_hex": "#A855F7",
+      "alert_hex": "#F43F5E",
+      "bg_top_hex": "#060912",
       "bg_bottom_hex": "#111827",
-      "niche_prompt": "True-story style dark mystery, historical enigma, or geopolitics/science micro-documentary with an unforgettable 2-second hook and a sharp final twist. 130 to 170 spoken words.",
+      "niche_prompt": "True-story style dark mystery, spy operation, or historical enigma explained visually with a 2-second hook and a sharp ending twist. 125 to 160 spoken words.",
       "default_tags": [
         "Shorts",
         "Documentary",
         "Mystery",
         "History",
-        "Facts"
+        "Animation"
       ]
     },
     "facts": {
-      "badge": "DAILY DEEP FACT",
-      "accent_hex": "#38BDF8",
-      "bg_top_hex": "#070B14",
+      "badge": "HIDDEN ENGINEERING",
+      "accent_hex": "#10B981",
+      "secondary_hex": "#38BDF8",
+      "alert_hex": "#F59E0B",
+      "bg_top_hex": "#06100E",
       "bg_bottom_hex": "#0F172A",
-      "niche_prompt": "Mind-blowing, lesser-known verified science, psychology, or world fact explained crisply with a 2-second curiosity hook. 120 to 155 spoken words.",
+      "niche_prompt": "Everyday hidden engineering and design secrets (why everyday objects are built a specific way) explained crisply with a 2-second hook. 120 to 155 spoken words.",
       "default_tags": [
         "Shorts",
+        "Engineering",
+        "DesignSecrets",
         "DidYouKnow",
-        "Facts",
-        "Psychology",
-        "Science"
+        "Animation"
       ]
     }
   }
