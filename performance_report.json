@@ -1,19 +1,22 @@
 {
-  "updated_at": "2026-11-22T19:23:24.012165+00:00",
-  "total_videos": 0,
-  "total_views": 0,
-  "total_likes": 0,
+  "updated_at": "2026-11-22T22:12:42.154474+00:00",
+  "total_videos": 1,
+  "total_views": 275,
+  "total_likes": 7,
   "total_comments": 0,
+  "best_video_type": "retail_pricing_trap",
+  "today_video_type": "retail_pricing_trap",
   "best_hook_style": "dollar_shock",
-  "today_hook_style": "dollar_shock",
-  "hook_avg_scores": {
-    "dollar_shock": 0.0,
-    "brand_expose": 0.0,
-    "urgent_warning": 0.0,
-    "paradox_question": 0.0,
-    "secret_rule": 0.0
-  },
-  "viral_part2_target": null,
-  "top_performing": [],
-  "underperforming": []
+  "today_hook_style": "shock_revelation",
+  "latest_ai_critique": "Initial baseline strategy.",
+  "next_experiment": "Test a jaw-dropping everyday hidden fee receipt breakdown.",
+  "top_performing": [
+    {
+      "topic": "Video Doorbell Subscription Trap",
+      "video_type": "",
+      "views": 275,
+      "likes": 7,
+      "comments": 0
+    }
+  ]
 }
