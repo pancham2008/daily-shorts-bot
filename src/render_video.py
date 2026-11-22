@@ -1,4 +1,3 @@
-```python
 """Render a 1080x1920 Paper-Cutout 2D Motion Graphics YouTube Short with BGM, SFX, Hook Banner & Torn-Paper RED Captions."""
 
 import math
@@ -701,4 +700,3 @@ def render_short_video(
     if ret != 0:
         raise RuntimeError(f"FFmpeg failed ({ret}): {stderr_bytes.decode('utf-8', errors='ignore')}")
     return output_mp4
-```
