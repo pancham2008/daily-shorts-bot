@@ -1,0 +1,12 @@
+{
+  "iteration": 0,
+  "do_rules": [
+    "Open with a shocking US dollar number or relatable checkout moment in the first 2 seconds.",
+    "End with a spoken Yes/No debate question and quick Subscribe CTA."
+  ],
+  "avoid_rules": [
+    "Avoid slow textbook definitions or abstract intros."
+  ],
+  "next_experiment": "Test a jaw-dropping everyday hidden fee receipt breakdown.",
+  "last_critique": "Initial baseline strategy."
+}

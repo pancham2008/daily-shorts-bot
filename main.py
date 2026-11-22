@@ -1,4 +1,4 @@
-"""Pro V7 Multi-Type Self-Learning Autopilot: Fresh Video Type Every Day + Shock Hook + Spoken Subscribe/Comment CTA."""
+"""Pro V8 Forever Self-Improving AI Channel Manager: Auto Comment Replies + Daily AI Self-Critique + 80/20 Winner/Explore + 6 AM IST Public Upload."""
 
 import argparse
 import json
@@ -11,11 +11,12 @@ from src.generate_script import generate_short_script, load_used_topics, save_us
 from src.generate_voice import generate_voiceover
 from src.notify_telegram import send_telegram_report
 from src.render_video import render_short_video
+from src.reply_comments import auto_reply_recent_comments
 from src.upload_youtube import upload_short
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Daily 6 AM IST Multi-Type Self-Learning YouTube Shorts Engine")
+    parser = argparse.ArgumentParser(description="Pro V8 Forever Self-Improving YouTube Shorts AI Manager")
     parser.add_argument("--dry-run", action="store_true", help="Generate video locally without uploading to YouTube")
     parser.add_argument("--config", default="config.json", help="Path to config.json")
     args = parser.parse_args()
@@ -25,6 +26,8 @@ def main() -> None:
     used_topics_path = root / "used_topics.json"
     history_path = root / "video_history.json"
     report_path = root / "performance_report.json"
+    strategy_path = root / "strategy_memory.json"
+    replied_path = root / "replied_comments.json"
     out_dir = root / "output"
     out_dir.mkdir(parents=True, exist_ok=True)
 
@@ -32,18 +35,27 @@ def main() -> None:
     preset = config["presets"][preset_name]
     video_cfg = config["video"]
 
-    print("[1/7] Running Multi-Type Analytics, Hook A/B & Viral Part-2 Detector...")
-    strategy = analyze_channel_performance(history_path=history_path, report_path=report_path)
+    past_videos = load_history(history_path)
+    print("[1/8] Checking & auto-replying to viewer comments/questions on recent Shorts...")
+    viewer_questions = auto_reply_recent_comments(past_videos, replied_path, max_replies_per_run=8)
+
+    print("[2/8] Analyzing past Shorts & running Daily AI Self-Critique (forever loop)...")
+    strategy = analyze_channel_performance(
+        history_path=history_path,
+        report_path=report_path,
+        strategy_path=strategy_path,
+        viewer_questions=viewer_questions,
+    )
     chosen_type = strategy["chosen_type"]
     chosen_hook = strategy["chosen_hook"]
     part2_target = strategy["part2_target"]
-    print(f"      Video Type: {chosen_type} | Hook: {chosen_hook} | Part-2: {part2_target['topic'] if part2_target else 'None'}")
+    print(f"      Selected Type: {chosen_type} | Hook: {chosen_hook} | Part-2: {part2_target['topic'] if part2_target else 'None'}")
 
     used_topics = load_used_topics(used_topics_path)
-    print("[2/7] Fetching fresh trending USA RSS headlines...")
+    print("[3/8] Fetching fresh trending USA consumer/pricing/tech RSS headlines...")
     trending_context = "" if part2_target else fetch_trending_headlines(used_topics=used_topics, max_items=6)
 
-    print(f"[3/7] Generating {chosen_type} 2D Cinema script with shock hook & spoken CTA...")
+    print(f"[4/8] Generating improved {chosen_type} 2D Cinema script...")
     meta = generate_short_script(
         config=config,
         used_topics=used_topics,
@@ -58,7 +70,7 @@ def main() -> None:
     captions_path = out_dir / f"captions_{stamp}.json"
     video_path = out_dir / f"short_{stamp}.mp4"
 
-    print("[4/7] Generating neural voiceover & word-level captions via edge-tts...")
+    print("[5/8] Generating neural voiceover & word-level captions via edge-tts...")
     captions = generate_voiceover(
         script_text=meta["script"],
         mp3_path=mp3_path,
@@ -69,7 +81,7 @@ def main() -> None:
         max_words_per_caption=video_cfg.get("max_words_per_caption", 3),
     )
 
-    print("[5/7] Rendering 1080x1920 2D Paper-Cutout Cinema video + sidechain BGM + SFX...")
+    print("[6/8] Rendering 1080x1920 2D Paper-Cutout Cinema video + sidechain BGM + SFX...")
     render_short_video(
         audio_path=mp3_path,
         captions=captions,
@@ -85,10 +97,10 @@ def main() -> None:
     )
 
     if args.dry_run:
-        print("[6/7] Dry-run enabled — skipping YouTube upload.")
+        print("[7/8] Dry-run enabled — skipping YouTube upload.")
         return
 
-    print("[6/7] Uploading PUBLIC Short to YouTube via YouTube Data API v3...")
+    print("[7/8] Uploading PUBLIC Short to YouTube via YouTube Data API v3...")
     merged_tags = list(dict.fromkeys(meta.get("tags", []) + preset.get("default_tags", [])))[:15]
     result = upload_short(
         video_path=video_path,
@@ -125,7 +137,7 @@ def main() -> None:
     )
     save_history(history_path, history)
 
-    print("[7/7] Sending daily morning Telegram report (if configured)...")
+    print("[8/8] Sending daily morning Telegram report...")
     send_telegram_report(
         title=meta["title"],
         topic=f"[{chosen_type}] {meta['topic']}",
