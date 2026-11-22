@@ -1,4 +1,4 @@
-"""Self-learning YouTube Shorts analytics: Views/Likes/Comments, Hook-Style A/B Testing, and Viral Part-2 Detection."""
+"""Self-learning YouTube Shorts analytics: Test all 5 Video Types first, then 80% Exploit Winner (repeats allowed) + Hook A/B + Viral Part-2."""
 
 import json
 import os
@@ -9,14 +9,20 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-
+VIDEO_TYPES = {
+    "retail_pricing_trap": "Supermarket, coffee shop, mall, or retail pricing trick (decoy pricing, shrinkflation, fake 50% off tags, shelf placement).",
+    "tech_app_dark_pattern": "Smartphone app, streaming service, free-trial, or online checkout dark pattern designed to silently drain money.",
+    "travel_airline_scam": "Airline, hotel, Uber, or booking-site hidden fee trap (dynamic pricing, resort fees, fake 'only 2 seats left' urgency).",
+    "brain_psychology_hack": "Surprising behavioral psychology / brain bias trick used by banks, casinos, or big brands to make people overspend.",
+    "smart_loophole_story": "Shocking true-story legal money loophole or corporate backfire where an ordinary person outsmarted a giant company.",
+}
 
 HOOK_STYLES = {
-    "dollar_shock": "Open with a shocking exact US dollar figure the viewer just overpaid (e.g., 'You just paid $14 for a $2 item...').",
-    "brand_expose": "Open by calling out an everyday retail/airline/app corporate trick (e.g., 'Airlines hide this $45 fee on screen 3...').",
-    "urgent_warning": "Open with an urgent stop-doing-this warning (e.g., 'Never click Accept on a free trial before checking this...').",
-    "paradox_question": "Open with a counterintuitive curiosity question (e.g., 'Why does the medium popcorn cost almost as much as large?').",
-    "secret_rule": "Open with an insider rule companies hate (e.g., 'Pricing teams pray you never notice this 3-second checkout trick...').",
+    "shock_revelation": "Open with a jaw-dropping 'WAIT, WHAT?!' shock fact that makes viewers freeze mid-scroll.",
+    "dollar_shock": "Open with a shocking exact US dollar amount the viewer is silently losing without realizing it.",
+    "brand_expose": "Open by calling out a sneaky corporate trick everyone sees every week.",
+    "urgent_warning": "Open with an urgent 'STOP doing this before you lose money' warning.",
+    "paradox_question": "Open with a wild counterintuitive question that forces the viewer to stay for the answer.",
 }
 
 
@@ -39,6 +45,7 @@ def _fetch_stats_via_api(video_ids: list[str]) -> dict[str, dict[str, int]]:
         from google.auth.transport.requests import Request
         from google.oauth2.credentials import Credentials
         from googleapiclient.discovery import build
+
         api_key = os.environ.get("YOUTUBE_API_KEY", "").strip()
         if api_key:
             yt = build("youtube", "v3", developerKey=api_key)
@@ -90,42 +97,22 @@ def _fetch_public_views_fallback(video_id: str) -> dict[str, int]:
         return {"views": 0, "likes": 0, "comments": 0}
 
 
-def select_next_hook_and_part2(videos: list[dict[str, Any]]) -> tuple[str, dict[str, Any] | None, dict[str, float]]:
-    """70% exploit best-performing hook style, 30% explore under-tested styles; detect >=2x avg viral Part-2 candidates."""
-    style_scores: dict[str, list[int]] = {k: [] for k in HOOK_STYLES}
-    for v in videos:
-        hs = v.get("hook_style")
-        if hs in style_scores:
-            style_scores[hs].append(int(v.get("score", 0)))
-
-    avg_by_style = {k: (sum(vals) / len(vals) if vals else 0.0) for k, vals in style_scores.items()}
-    untested = [k for k, vals in style_scores.items() if not vals]
-
+def _pick_winner_bandit(keys: list[str], scores_map: dict[str, list[int]], exploit_prob: float = 0.80) -> tuple[str, dict[str, float]]:
+    """Test every type once first (first 5 days), then 80% exploit the #1 winning type (repeats allowed) and 20% explore."""
+    avgs = {k: (sum(scores_map[k]) / len(scores_map[k]) if scores_map[k] else 0.0) for k in keys}
+    untested = [k for k in keys if not scores_map[k]]
     if untested:
-        chosen_hook = untested[0]
-    elif random.random() < 0.70 and any(avg_by_style.values()):
-        chosen_hook = max(avg_by_style, key=lambda k: avg_by_style[k])
-    else:
-        chosen_hook = random.choice(list(HOOK_STYLES.keys()))
+        return untested[0], avgs
 
-    # Viral Part-2 Detector: find any video >= 2x channel average views (with >= 500 views) without a Part 2 yet
-    part2_target = None
-    view_counts = [int(v.get("views", 0)) for v in videos if int(v.get("views", 0)) > 0]
-    if len(view_counts) >= 3:
-        avg_views = sum(view_counts) / float(len(view_counts))
-        candidates = [
-            v
-            for v in videos
-            if int(v.get("views", 0)) >= max(500, avg_views * 2.0) and not v.get("part2_created", False)
-        ]
-        if candidates:
-            part2_target = max(candidates, key=lambda x: int(x.get("views", 0)))
+    best = max(keys, key=lambda k: avgs[k])
+    if random.random() < exploit_prob and avgs[best] > 0:
+        return best, avgs
 
-    return chosen_hook, part2_target, avg_by_style
+    others = [k for k in keys if k != best] or keys
+    return random.choice(others), avgs
 
 
 def analyze_channel_performance(history_path: Path, report_path: Path, skip_network: bool = False) -> dict[str, Any]:
-    """Refresh stats, compute Hook A/B winner & Viral Part-2 target, save report, and return strategy bundle."""
     videos = load_history(history_path)
     now_iso = datetime.now(timezone.utc).isoformat()
 
@@ -144,12 +131,33 @@ def analyze_channel_performance(history_path: Path, report_path: Path, skip_netw
             v["last_checked"] = now_iso
         save_history(history_path, videos)
 
-    chosen_hook, part2_target, avg_by_style = select_next_hook_and_part2(videos)
+    type_scores: dict[str, list[int]] = {k: [] for k in VIDEO_TYPES}
+    hook_scores: dict[str, list[int]] = {k: [] for k in HOOK_STYLES}
+    for v in videos:
+        vt = v.get("video_type")
+        hs = v.get("hook_style")
+        if vt in type_scores:
+            type_scores[vt].append(int(v.get("score", 0)))
+        if hs in hook_scores:
+            hook_scores[hs].append(int(v.get("score", 0)))
+
+    chosen_type, type_avgs = _pick_winner_bandit(list(VIDEO_TYPES.keys()), type_scores, exploit_prob=0.80)
+    chosen_hook, hook_avgs = _pick_winner_bandit(list(HOOK_STYLES.keys()), hook_scores, exploit_prob=0.80)
+
+    # Viral Part-2 Detector
+    part2_target = None
+    view_counts = [int(v.get("views", 0)) for v in videos if int(v.get("views", 0)) > 0]
+    if len(view_counts) >= 3:
+        avg_views = sum(view_counts) / float(len(view_counts))
+        cands = [v for v in videos if int(v.get("views", 0)) >= max(500, avg_views * 2.0) and not v.get("part2_created", False)]
+        if cands:
+            part2_target = max(cands, key=lambda x: int(x.get("views", 0)))
+
+    best_type = max(type_avgs, key=lambda k: type_avgs[k]) if any(type_avgs.values()) else chosen_type
+    best_hook = max(hook_avgs, key=lambda k: hook_avgs[k]) if any(hook_avgs.values()) else chosen_hook
+
     ranked = sorted(videos, key=lambda x: x.get("score", 0), reverse=True)
     top_3 = ranked[:3]
-    bottom_2 = ranked[-2:] if len(ranked) >= 4 else []
-
-    best_hook = max(avg_by_style, key=lambda k: avg_by_style[k]) if any(avg_by_style.values()) else chosen_hook
     totals = {
         "total_videos": len(videos),
         "total_views": sum(int(v.get("views", 0)) for v in videos),
@@ -160,38 +168,37 @@ def analyze_channel_performance(history_path: Path, report_path: Path, skip_netw
     report = {
         "updated_at": now_iso,
         **totals,
+        "best_video_type": best_type,
+        "today_video_type": chosen_type,
+        "video_type_avg_scores": {k: round(val, 1) for k, val in type_avgs.items()},
         "best_hook_style": best_hook,
         "today_hook_style": chosen_hook,
-        "hook_avg_scores": {k: round(val, 1) for k, val in avg_by_style.items()},
+        "hook_avg_scores": {k: round(val, 1) for k, val in hook_avgs.items()},
         "viral_part2_target": part2_target.get("topic") if part2_target else None,
         "top_performing": [
-            {"topic": v["topic"], "title": v["title"], "views": v.get("views", 0), "likes": v.get("likes", 0), "comments": v.get("comments", 0)}
+            {"topic": v["topic"], "video_type": v.get("video_type", ""), "views": v.get("views", 0), "likes": v.get("likes", 0), "comments": v.get("comments", 0)}
             for v in top_3
-        ],
-        "underperforming": [
-            {"topic": v["topic"], "views": v.get("views", 0), "likes": v.get("likes", 0)} for v in bottom_2
         ],
     }
     report_path.write_text(json.dumps(report, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
 
     lines = [
-        f"TODAY'S REQUIRED HOOK STYLE ({chosen_hook}): {HOOK_STYLES[chosen_hook]}",
+        f"TODAY'S MANDATORY VIDEO TYPE ({chosen_type}): {VIDEO_TYPES[chosen_type]}",
+        f"TODAY'S MANDATORY SHOCKING OPENING HOOK ({chosen_hook}): {HOOK_STYLES[chosen_hook]}",
     ]
     if part2_target:
         lines.append(
-            f"VIRAL PART-2 MODE ACTIVATED! Our past Short '{part2_target['topic']}' ('{part2_target['title']}') went viral with {part2_target.get('views', 0)} views. Create a fresh PART 2 / closely related deep-dive follow-up on a sister trap in the exact same category!"
+            f"VIRAL PART-2 MODE: Past Short '{part2_target['topic']}' hit {part2_target.get('views', 0)} views! Make a fresh sister-topic Part 2 in the same category."
         )
     if any(v.get("views", 0) > 0 for v in top_3):
-        lines.append("TOP WINNING TOPICS (double down on this energy):")
+        lines.append("TOP WINNING VIDEOS SO FAR (match or beat this energy):")
         for v in top_3:
-            lines.append(f"  + {v['topic']} ({v.get('views', 0)} views, {v.get('likes', 0)} likes, {v.get('comments', 0)} comments)")
-    if bottom_2 and any(v.get("views", 0) > 0 for v in top_3):
-        lines.append("WEAKER TOPICS (avoid similar slow angles):")
-        for v in bottom_2:
-            lines.append(f"  - {v['topic']} ({v.get('views', 0)} views)")
+            lines.append(f"  + [{v.get('video_type', 'general')}] {v['topic']} ({v.get('views', 0)} views, {v.get('likes', 0)} likes, {v.get('comments', 0)} comments)")
 
     return {
         "feedback_text": "\n".join(lines),
+        "chosen_type": chosen_type,
+        "best_type": best_type,
         "chosen_hook": chosen_hook,
         "best_hook": best_hook,
         "part2_target": part2_target,
