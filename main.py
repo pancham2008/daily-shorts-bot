@@ -1,4 +1,4 @@
-"""Pro V6 Self-Learning Growth Autopilot: 6 AM IST Public Upload + Hook A/B + Viral Part-2 + Trending RSS + Telegram Digest."""
+"""Pro V7 Multi-Type Self-Learning Autopilot: Fresh Video Type Every Day + Shock Hook + Spoken Subscribe/Comment CTA."""
 
 import argparse
 import json
@@ -15,7 +15,7 @@ from src.upload_youtube import upload_short
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Daily 6 AM IST Self-Learning YouTube Shorts Growth Engine")
+    parser = argparse.ArgumentParser(description="Daily 6 AM IST Multi-Type Self-Learning YouTube Shorts Engine")
     parser.add_argument("--dry-run", action="store_true", help="Generate video locally without uploading to YouTube")
     parser.add_argument("--config", default="config.json", help="Path to config.json")
     args = parser.parse_args()
@@ -32,17 +32,18 @@ def main() -> None:
     preset = config["presets"][preset_name]
     video_cfg = config["video"]
 
-    print("[1/7] Running Analytics, Hook A/B Selector & Viral Part-2 Detector...")
+    print("[1/7] Running Multi-Type Analytics, Hook A/B & Viral Part-2 Detector...")
     strategy = analyze_channel_performance(history_path=history_path, report_path=report_path)
+    chosen_type = strategy["chosen_type"]
     chosen_hook = strategy["chosen_hook"]
     part2_target = strategy["part2_target"]
-    print(f"      Hook A/B selected: {chosen_hook} | Part-2 trigger: {part2_target['topic'] if part2_target else 'None'}")
+    print(f"      Video Type: {chosen_type} | Hook: {chosen_hook} | Part-2: {part2_target['topic'] if part2_target else 'None'}")
 
     used_topics = load_used_topics(used_topics_path)
-    print("[2/7] Fetching fresh trending USA consumer/pricing/tech RSS headlines...")
+    print("[2/7] Fetching fresh trending USA RSS headlines...")
     trending_context = "" if part2_target else fetch_trending_headlines(used_topics=used_topics, max_items=6)
 
-    print(f"[3/7] Generating self-improved 2D Cinema script ({preset_name})...")
+    print(f"[3/7] Generating {chosen_type} 2D Cinema script with shock hook & spoken CTA...")
     meta = generate_short_script(
         config=config,
         used_topics=used_topics,
@@ -84,7 +85,7 @@ def main() -> None:
     )
 
     if args.dry_run:
-        print("[6/7] Dry-run enabled — skipping YouTube upload & Telegram report.")
+        print("[6/7] Dry-run enabled — skipping YouTube upload.")
         return
 
     print("[6/7] Uploading PUBLIC Short to YouTube via YouTube Data API v3...")
@@ -111,6 +112,7 @@ def main() -> None:
             "url": result.get("url", ""),
             "topic": meta["topic"],
             "title": meta["title"],
+            "video_type": chosen_type,
             "hook_style": chosen_hook,
             "is_part2": bool(part2_target),
             "part2_created": False,
@@ -126,11 +128,11 @@ def main() -> None:
     print("[7/7] Sending daily morning Telegram report (if configured)...")
     send_telegram_report(
         title=meta["title"],
-        topic=meta["topic"],
+        topic=f"[{chosen_type}] {meta['topic']}",
         url=result.get("url", ""),
         hook_style=chosen_hook,
         is_part2=bool(part2_target),
-        best_hook=strategy["best_hook"],
+        best_hook=f"{strategy['best_type']} / {strategy['best_hook']}",
         totals=strategy["totals"],
     )
     print(f"      Done! Live URL: {result['url']} (privacy={result['privacy_status']})")
