@@ -12,58 +12,22 @@
   "video": {
     "width": 1080,
     "height": 1920,
-    "fps": 30,
-    "max_words_per_caption": 4,
-    "brand_tag": "@PanchamDocs"
+    "fps": 24,
+    "max_words_per_caption": 3,
+    "brand_tag": "@PanchamDocs",
+    "bgm_volume": 0.16
   },
   "presets": {
     "money_traps": {
       "badge": "HIDDEN MONEY TRAP",
-      "accent_hex": "#F59E0B",
-      "secondary_hex": "#38BDF8",
-      "alert_hex": "#EF4444",
-      "bg_top_hex": "#070B14",
-      "bg_bottom_hex": "#111827",
-      "niche_prompt": "Behavioral economics, hidden corporate pricing traps, subscription dark patterns, bank/airline fee tricks, and everyday digital/money scams explained like a sharp 2D animated explainer. Expose ONE concrete real-world trick every viewer encounters, explain why the human brain falls for it, and end with a 1-sentence way to beat it. 125 to 155 spoken words.",
+      "niche_prompt": "Behavioral economics, hidden corporate pricing traps, subscription dark patterns, bank/airline fee tricks, and everyday digital/money scams explained like a punchy 2D animated explainer. Expose ONE concrete real-world trick every viewer encounters, explain why the human brain falls for it, and end with a 1-sentence way to beat it. 120 to 150 spoken words.",
       "default_tags": [
         "Shorts",
         "MoneyPsychology",
         "PricingTraps",
         "BehavioralEconomics",
         "SmartMoney",
-        "Animation"
-      ]
-    },
-    "documentary": {
-      "badge": "HIDDEN MYSTERY",
-      "accent_hex": "#38BDF8",
-      "secondary_hex": "#A855F7",
-      "alert_hex": "#F43F5E",
-      "bg_top_hex": "#060912",
-      "bg_bottom_hex": "#111827",
-      "niche_prompt": "True-story style dark mystery, spy operation, or historical enigma explained visually with a 2-second hook and a sharp ending twist. 125 to 160 spoken words.",
-      "default_tags": [
-        "Shorts",
-        "Documentary",
-        "Mystery",
-        "History",
-        "Animation"
-      ]
-    },
-    "facts": {
-      "badge": "HIDDEN ENGINEERING",
-      "accent_hex": "#10B981",
-      "secondary_hex": "#38BDF8",
-      "alert_hex": "#F59E0B",
-      "bg_top_hex": "#06100E",
-      "bg_bottom_hex": "#0F172A",
-      "niche_prompt": "Everyday hidden engineering and design secrets (why everyday objects are built a specific way) explained crisply with a 2-second hook. 120 to 155 spoken words.",
-      "default_tags": [
-        "Shorts",
-        "Engineering",
-        "DesignSecrets",
-        "DidYouKnow",
-        "Animation"
+        "2DAnimation"
       ]
     }
   }
