@@ -1,4 +1,4 @@
-"""Generate a fast-paced 10-scene 2D animated YouTube Short script with bulletproof Groq JSON parsing."""
+"""Generate a USA-audience story-first 2D Paper-Cutout Cinema Short script & 10-beat storyboard."""
 
 import json
 import os
@@ -9,14 +9,16 @@ from typing import Any
 
 VALID_VISUALS = [
     "puppet_hook",
-    "dynamic_bars",
     "fee_receipt",
+    "dynamic_bars",
     "real_brain",
     "money_drain",
     "alarm_clock",
     "phone_trap",
     "hero_shield",
 ]
+VALID_ENVS = ["apartment", "store", "city_night"]
+VALID_CAMS = ["zoom_in", "pan_right", "pan_left", "zoom_out"]
 
 
 def load_used_topics(path: Path) -> list[str]:
@@ -36,22 +38,17 @@ def save_used_topic(path: Path, topic: str) -> None:
 def _extract_json_text(raw: str) -> str:
     txt = raw.strip()
     if "```" in txt:
-        parts = txt.split("```")
-        for part in parts:
+        for part in txt.split("```"):
             s = part.strip()
             if s.startswith("json"):
                 s = s[4:].strip()
             if s.startswith("{") and s.endswith("}"):
                 return s
-    start = txt.find("{")
-    end = txt.rfind("}")
-    if start != -1 and end != -1 and end > start:
-        return txt[start : end + 1]
-    return txt
+    start, end = txt.find("{"), txt.rfind("}")
+    return txt[start : end + 1] if start != -1 and end > start else txt
 
 
 def _call_groq(api_key: str, prompt: str) -> str:
-    # Try without strict response_format first so reasoning models never trigger HTTP 400 json_validate_failed
     models = ["openai/gpt-oss-120b", "openai/gpt-oss-20b", "qwen/qwen3.8-27b"]
     last_err = None
     for model in models:
@@ -61,12 +58,12 @@ def _call_groq(api_key: str, prompt: str) -> str:
                 "messages": [
                     {
                         "role": "system",
-                        "content": "You are a viral YouTube Shorts retention writer. Return ONLY a single valid JSON object with no extra text.",
+                        "content": "You are a top USA YouTube Shorts storyteller. Return ONLY one valid JSON object.",
                     },
                     {"role": "user", "content": prompt},
                 ],
                 "temperature": 0.85,
-                "max_tokens": 2048,
+                "max_tokens": 2200,
             }
         ).encode("utf-8")
         req = urllib.request.Request(
@@ -75,20 +72,18 @@ def _call_groq(api_key: str, prompt: str) -> str:
             headers={
                 "Authorization": f"Bearer {api_key}",
                 "Content-Type": "application/json",
-                "User-Agent": "daily-shorts-bot/3.1",
+                "User-Agent": "daily-shorts-bot/4.0",
             },
             method="POST",
         )
         try:
             with urllib.request.urlopen(req, timeout=60) as resp:
                 body = json.loads(resp.read().decode("utf-8"))
-                content = body["choices"][0]["message"]["content"]
-                extracted = _extract_json_text(content)
-                json.loads(extracted)  # Validate before returning
+                extracted = _extract_json_text(body["choices"][0]["message"]["content"])
+                json.loads(extracted)
                 return extracted
         except urllib.error.HTTPError as exc:
-            err_body = exc.read().decode("utf-8", errors="ignore")[:300]
-            last_err = f"{exc} ({err_body})"
+            last_err = f"{exc} ({exc.read().decode('utf-8', errors='ignore')[:250]})"
         except Exception as exc:
             last_err = str(exc)
     raise RuntimeError(f"Groq API call failed: {last_err}")
@@ -116,31 +111,29 @@ def generate_short_script(config: dict[str, Any], used_topics: list[str]) -> dic
     preset = config["presets"].get(preset_name, config["presets"]["money_traps"])
     niche_desc = config.get("custom_niche", "").strip() or preset["niche_prompt"]
     language = config.get("language", "English")
+    avoid_block = "\n".join(f"- {t}" for t in used_topics[-60:]) if used_topics else "None yet."
 
-    recent_topics = used_topics[-60:]
-    avoid_block = "\n".join(f"- {t}" for t in recent_topics) if recent_topics else "None yet."
-
-    prompt = f"""Create ONE high-retention 2D animated YouTube Short concept, voiceover script, and 10 fast-paced visual beats.
+    prompt = f"""Write ONE viral USA-audience 2D animated YouTube Short script and 10-scene cinematic storyboard.
 
 Niche & Style:
 {niche_desc}
 
 Language: {language}
 
-Previously used topics (DO NOT repeat any of these):
+Previously used topics (DO NOT repeat):
 {avoid_block}
 
-Rules:
-1. First sentence MUST be a 2-second curiosity hook (no "Hey guys", no "Welcome").
-2. Spoken script must be pure narration text ready for TTS (no stage directions, no brackets, no emojis, no markdown).
-3. Keep it tight: 115 to 140 spoken words (35 to 45 seconds total).
-4. Title under 75 characters, ending with #Shorts.
-5. Provide EXACTLY 10 scenes in chronological order matching the script. NEVER repeat the same "visual" twice in a row.
-   Choose "visual" strictly from: {", ".join(VALID_VISUALS)}.
-   Each scene must have:
-   - "visual": one of the allowed names above
-   - "callout": punchy 2-3 word uppercase badge for that beat (e.g., "+30% FEE", "LOSS BIAS", "CHECK TOTAL")
-   - "items": for "dynamic_bars" or "fee_receipt" ONLY, a list of 3 strings like ["BASE: $199", "FEE: +$55", "TOTAL: $254"] matching THIS exact topic; for other visuals pass [].
+USA High-Retention Script Formula:
+1. Hook (0-3s): Open mid-story with a shocking relatable US dollar moment (e.g., "You just tipped 25% on a $6 coffee you picked up yourself..."). Never say "Hey guys" or sound like a textbook.
+2. Twist (3-15s): Reveal the hidden corporate design or psychological trick behind it using concrete numbers.
+3. Mechanism (15-32s): Explain in conversational, vivid English why our brains fall for it every single time.
+4. Payoff (32-45s): Give ONE dead-simple 5-second rule to beat it forever + punchy final line that loops back mentally.
+5. Total length: 105 to 130 spoken words ONLY (tight, zero filler, pure narration text ready for TTS — no brackets/emojis/markdown).
+6. Provide EXACTLY 10 scenes matching the story beats (never repeat the same "visual" back-to-back). Each scene has:
+   - "visual": one of {", ".join(VALID_VISUALS)}
+   - "env": one of {", ".join(VALID_ENVS)} (setting that matches the story: apartment, store, or city_night)
+   - "camera": one of {", ".join(VALID_CAMS)}
+   - "items": ONLY for "dynamic_bars" or "fee_receipt" — 3 strings like ["LISTED: $19", "FEE: +$11", "TOTAL: $30"] matching THIS exact topic; else [].
 
 Return ONLY valid JSON with keys:
 "topic", "title", "hook_headline", "script", "description", "tags", "scenes"
@@ -170,30 +163,29 @@ Return ONLY valid JSON with keys:
     prev_vis = None
     for idx, sc in enumerate(raw_scenes[:10]):
         vis = sc.get("visual", "") if isinstance(sc, dict) else ""
-        callout = sc.get("callout", "") if isinstance(sc, dict) else ""
+        env = sc.get("env", "") if isinstance(sc, dict) else ""
+        cam = sc.get("camera", "") if isinstance(sc, dict) else ""
         items = _parse_items(sc.get("items", []) if isinstance(sc, dict) else [])
         if vis not in VALID_VISUALS or vis == prev_vis:
-            candidates = [v for v in VALID_VISUALS if v != prev_vis]
-            vis = candidates[idx % len(candidates)]
+            cands = [v for v in VALID_VISUALS if v != prev_vis]
+            vis = cands[idx % len(cands)]
         prev_vis = vis
-        cleaned.append(
-            {
-                "visual": vis,
-                "callout": str(callout or f"STEP {idx + 1}").upper()[:22],
-                "items": items,
-            }
-        )
+        if env not in VALID_ENVS:
+            env = VALID_ENVS[idx % len(VALID_ENVS)]
+        if cam not in VALID_CAMS:
+            cam = VALID_CAMS[idx % len(VALID_CAMS)]
+        cleaned.append({"visual": vis, "env": env, "camera": cam, "items": items})
 
     if len(cleaned) < 6:
         cleaned = [
-            {"visual": "puppet_hook", "callout": "WAIT A SECOND", "items": []},
-            {"visual": "fee_receipt", "callout": "HIDDEN CHARGE", "items": [["BASE", "$100"], ["FEE", "+$28"], ["TOTAL", "$128"]]},
-            {"visual": "real_brain", "callout": "BRAIN BIAS", "items": []},
-            {"visual": "money_drain", "callout": "SILENT DRAIN", "items": []},
-            {"visual": "alarm_clock", "callout": "FAKE URGENCY", "items": []},
-            {"visual": "phone_trap", "callout": "FINE PRINT", "items": []},
-            {"visual": "dynamic_bars", "callout": "REAL COST", "items": [["LISTED", "$100"], ["EXTRA", "+$28"], ["PAID", "$128"]]},
-            {"visual": "hero_shield", "callout": "BEAT THE TRAP", "items": []},
+            {"visual": "puppet_hook", "env": "store", "camera": "zoom_in", "items": []},
+            {"visual": "fee_receipt", "env": "store", "camera": "pan_right", "items": [["BASE", "$20"], ["FEE", "+$9"], ["TOTAL", "$29"]]},
+            {"visual": "real_brain", "env": "city_night", "camera": "zoom_in", "items": []},
+            {"visual": "money_drain", "env": "apartment", "camera": "pan_left", "items": []},
+            {"visual": "phone_trap", "env": "apartment", "camera": "zoom_in", "items": []},
+            {"visual": "alarm_clock", "env": "city_night", "camera": "zoom_out", "items": []},
+            {"visual": "dynamic_bars", "env": "store", "camera": "zoom_in", "items": [["REAL", "$20"], ["TRAP", "$29"], ["LOST", "$9"]]},
+            {"visual": "hero_shield", "env": "apartment", "camera": "zoom_out", "items": []},
         ]
     data["scenes"] = cleaned
 

@@ -1,9 +1,8 @@
-"""Render a Pro V3 1080x1920 Paper-Cutout 2D Motion Graphics Short with Guaranteed RED Captions, Dynamic Props, Warm BGM & Crisp SFX."""
+"""Render a Pro V4 Cinema Paper-Cutout 2D Short: Rich Lived-In Worlds, Smooth Camera Pan/Zoom, Zero UI Clutter, Torn-Paper RED Captions & Sidechain-Ducked BGM+SFX."""
 
 import math
 import subprocess
 import tempfile
-import textwrap
 import wave
 from pathlib import Path
 from typing import Any
@@ -58,186 +57,234 @@ def extract_audio_envelope(audio_path: Path, fps: int) -> tuple[np.ndarray, floa
 
 def _add_sfx_clip(buf: np.ndarray, start_sec: float, clip: np.ndarray, sr: int, gain: float = 1.0) -> None:
     idx = int(start_sec * sr)
-    if idx < 0 or idx >= len(buf):
-        return
-    end = min(len(buf), idx + len(clip))
-    buf[idx:end] += clip[: end - idx] * gain
+    if 0 <= idx < len(buf):
+        end = min(len(buf), idx + len(clip))
+        buf[idx:end] += clip[: end - idx] * gain
 
 
-def _sfx_whoosh(sr: int, dur: float = 0.24) -> np.ndarray:
+def _sfx_paper_whoosh(sr: int, dur: float = 0.22) -> np.ndarray:
     n = int(sr * dur)
     t = np.linspace(0.0, dur, n, endpoint=False, dtype=np.float32)
-    rng = np.random.default_rng(101)
-    smooth = np.convolve(rng.normal(0.0, 1.0, n).astype(np.float32), np.ones(13, dtype=np.float32) / 13.0, mode="same")
-    env = np.sin(np.pi * (t / dur)) ** 1.8
-    return smooth * env * 0.9
+    rng = np.random.default_rng(77)
+    smooth = np.convolve(rng.normal(0.0, 1.0, n).astype(np.float32), np.ones(15, dtype=np.float32) / 15.0, mode="same")
+    return smooth * (np.sin(np.pi * (t / dur)) ** 1.8) * 0.95
 
 
-def _sfx_pop(sr: int, dur: float = 0.08) -> np.ndarray:
+def _sfx_pop(sr: int, dur: float = 0.07) -> np.ndarray:
     n = int(sr * dur)
     t = np.linspace(0.0, dur, n, endpoint=False, dtype=np.float32)
-    freq = 260.0 + 480.0 * np.exp(-36.0 * t)
-    return np.sin(2.0 * np.pi * np.cumsum(freq) / float(sr)).astype(np.float32) * np.exp(-30.0 * t)
+    freq = 240.0 + 460.0 * np.exp(-38.0 * t)
+    return np.sin(2.0 * np.pi * np.cumsum(freq) / float(sr)).astype(np.float32) * np.exp(-32.0 * t)
 
 
-def _sfx_cash_ding(sr: int, dur: float = 0.38) -> np.ndarray:
+def _sfx_cash_ding(sr: int, dur: float = 0.36) -> np.ndarray:
     n = int(sr * dur)
     t = np.linspace(0.0, dur, n, endpoint=False, dtype=np.float32)
-    sig = 0.55 * np.sin(2.0 * np.pi * 1567.98 * t) + 0.35 * np.sin(2.0 * np.pi * 2093.0 * t)
-    return sig.astype(np.float32) * np.exp(-8.5 * t)
+    return (0.55 * np.sin(2.0 * np.pi * 1567.98 * t) + 0.35 * np.sin(2.0 * np.pi * 2093.0 * t)).astype(np.float32) * np.exp(-9.0 * t)
 
 
-def _sfx_alert_sting(sr: int, dur: float = 0.28) -> np.ndarray:
+def _sfx_tension_thump(sr: int, dur: float = 0.26) -> np.ndarray:
     n = int(sr * dur)
     t = np.linspace(0.0, dur, n, endpoint=False, dtype=np.float32)
-    pulse = np.where((t < 0.09) | ((t >= 0.13) & (t < 0.22)), 1.0, 0.0).astype(np.float32)
-    return (np.sin(2.0 * np.pi * 660.0 * t) * 0.65).astype(np.float32) * pulse * np.exp(-5.0 * t)
+    freq = 125.0 * np.exp(-6.0 * t) + 42.0
+    return np.sin(2.0 * np.pi * np.cumsum(freq) / float(sr)).astype(np.float32) * np.exp(-7.0 * t)
 
 
-def _sfx_success_chime(sr: int, dur: float = 0.48) -> np.ndarray:
+def _sfx_success_chime(sr: int, dur: float = 0.45) -> np.ndarray:
     n = int(sr * dur)
     t = np.linspace(0.0, dur, n, endpoint=False, dtype=np.float32)
-    c1 = np.sin(2.0 * np.pi * 523.25 * t) * np.exp(-6.5 * t)
-    c2 = np.where(t > 0.09, np.sin(2.0 * np.pi * 659.25 * (t - 0.09)) * np.exp(-6.5 * np.maximum(0.0, t - 0.09)), 0.0)
-    c3 = np.where(t > 0.18, np.sin(2.0 * np.pi * 783.99 * (t - 0.18)) * np.exp(-5.5 * np.maximum(0.0, t - 0.18)), 0.0)
+    c1 = np.sin(2.0 * np.pi * 523.25 * t) * np.exp(-7.0 * t)
+    c2 = np.where(t > 0.09, np.sin(2.0 * np.pi * 659.25 * (t - 0.09)) * np.exp(-7.0 * np.maximum(0.0, t - 0.09)), 0.0)
+    c3 = np.where(t > 0.18, np.sin(2.0 * np.pi * 783.99 * (t - 0.18)) * np.exp(-6.0 * np.maximum(0.0, t - 0.18)), 0.0)
     return (0.4 * c1 + 0.4 * c2 + 0.5 * c3).astype(np.float32)
 
 
-def synthesize_sfx_track(
-    duration: float, scenes: list[dict[str, Any]], captions: list[dict[str, Any]], out_wav: Path, sr: int = 22050
-) -> Path:
+def synthesize_sfx_track(duration: float, scenes: list[dict[str, Any]], out_wav: Path, sr: int = 22050) -> Path:
     n = int((duration + 1.0) * sr)
     buf = np.zeros(n, dtype=np.float32)
-    whoosh, pop, cash, alert, chime = _sfx_whoosh(sr), _sfx_pop(sr), _sfx_cash_ding(sr), _sfx_alert_sting(sr), _sfx_success_chime(sr)
+    whoosh, pop, cash, thump, chime = _sfx_paper_whoosh(sr), _sfx_pop(sr), _sfx_cash_ding(sr), _sfx_tension_thump(sr), _sfx_success_chime(sr)
 
-    _add_sfx_clip(buf, 0.03, pop, sr, gain=0.55)
+    _add_sfx_clip(buf, 0.03, pop, sr, gain=0.50)
     scene_len = duration / float(max(1, len(scenes)))
     for idx, sc in enumerate(scenes):
         t_sc = idx * scene_len
         if idx > 0:
-            _add_sfx_clip(buf, max(0.0, t_sc - 0.07), whoosh, sr, gain=0.55)
+            _add_sfx_clip(buf, max(0.0, t_sc - 0.07), whoosh, sr, gain=0.58)
         vis = sc.get("visual", "")
         if vis in ("dynamic_bars", "fee_receipt", "money_drain"):
-            _add_sfx_clip(buf, t_sc + 0.14, cash, sr, gain=0.38)
+            _add_sfx_clip(buf, t_sc + 0.14, cash, sr, gain=0.35)
         elif vis in ("alarm_clock", "real_brain", "phone_trap"):
-            _add_sfx_clip(buf, t_sc + 0.12, alert, sr, gain=0.30)
+            _add_sfx_clip(buf, t_sc + 0.10, thump, sr, gain=0.55)
         elif vis == "hero_shield":
             _add_sfx_clip(buf, t_sc + 0.12, chime, sr, gain=0.45)
 
-    for i, cap in enumerate(captions):
-        if i > 0 and i % 3 == 0:
-            _add_sfx_clip(buf, float(cap["start"]), pop, sr, gain=0.18)
-
-    pcm = (np.clip(buf, -0.95, 0.95) * 32767).astype(np.int16)
     with wave.open(str(out_wav), "wb") as wf:
-        wf.setnchannels(1)
-        wf.setsampwidth(2)
-        wf.setframerate(sr)
-        wf.writeframes(pcm.tobytes())
+        wf.setnchannels(1); wf.setsampwidth(2); wf.setframerate(sr)
+        wf.writeframes((np.clip(buf, -0.95, 0.95) * 32767).astype(np.int16).tobytes())
     return out_wav
 
 
-def synthesize_warm_groove_bgm(duration: float, out_wav: Path, sr: int = 22050) -> Path:
-    """Warm, low-pass filtered documentary/mystery sub-bass + muted pluck groove (zero harsh beeps)."""
+def synthesize_warm_lofi_bgm(duration: float, out_wav: Path, sr: int = 22050) -> Path:
+    """Warm, deep documentary lo-fi pad + soft bass groove (smooth low-pass, never beepy)."""
     n = int((duration + 1.0) * sr)
     t = np.linspace(0.0, n / float(sr), n, endpoint=False, dtype=np.float32)
-    beat = 60.0 / 108.0
+    beat = 60.0 / 94.0
     bar = beat * 4.0
     chords = [
-        (110.0, [220.0, 261.63, 329.63]),
-        (87.31, [174.61, 220.0, 261.63]),
-        (98.00, [196.0, 246.94, 293.66]),
-        (82.41, [164.81, 246.94, 329.63]),
+        (73.42, [220.0, 261.63, 329.63]),
+        (65.41, [196.0, 246.94, 293.66]),
+        (58.27, [174.61, 220.0, 261.63]),
+        (61.74, [164.81, 220.0, 293.66]),
     ]
     c_idx = (t / bar).astype(np.int32) % len(chords)
-    b_pos = (t % beat) / beat
     sub = np.zeros(n, dtype=np.float32)
-    pluck = np.zeros(n, dtype=np.float32)
+    pad = np.zeros(n, dtype=np.float32)
     for ci, (bf, notes) in enumerate(chords):
         m = c_idx == ci
         if np.any(m):
             tm = t[m]
-            sub[m] = 0.45 * np.sin(2.0 * np.pi * bf * tm) * np.exp(-3.8 * ((tm % beat) / beat))
-            p_sig = sum(0.18 * np.sin(2.0 * np.pi * f * tm) for f in notes)
-            pluck[m] = p_sig * np.exp(-6.5 * ((tm % (beat * 0.5)) / (beat * 0.5)))
+            sub[m] = 0.50 * np.sin(2.0 * np.pi * bf * tm) * np.exp(-2.4 * ((tm % (beat * 2.0)) / (beat * 2.0)))
+            pad[m] = sum(0.16 * np.sin(2.0 * np.pi * f * tm) for f in notes) * (0.7 + 0.3 * np.sin(2.0 * np.pi * 0.5 * tm))
 
-    mix = sub + pluck * 0.65
-    # Warm low-pass smoothing so it sits softly behind voiceover
-    mix = np.convolve(mix, np.ones(7, dtype=np.float32) / 7.0, mode="same")
+    mix = np.convolve(sub + pad * 0.55, np.ones(11, dtype=np.float32) / 11.0, mode="same")
     fade = min(n // 4, int(1.0 * sr))
     mix[:fade] *= np.linspace(0.0, 1.0, fade, dtype=np.float32)
     mix[-fade:] *= np.linspace(1.0, 0.0, fade, dtype=np.float32)
     mix = np.clip(mix / max(1e-5, float(np.max(np.abs(mix)))) * 0.85, -1.0, 1.0)
     with wave.open(str(out_wav), "wb") as wf:
-        wf.setnchannels(1)
-        wf.setsampwidth(2)
-        wf.setframerate(sr)
+        wf.setnchannels(1); wf.setsampwidth(2); wf.setframerate(sr)
         wf.writeframes((mix * 32767).astype(np.int16).tobytes())
     return out_wav
 
 
-def make_paper_bg(width: int, height: int, top_rgb: tuple[int, int, int], bot_rgb: tuple[int, int, int], seed: int) -> Image.Image:
-    y = np.linspace(0.0, 1.0, height, dtype=np.float32)[:, None, None]
-    base = np.repeat(np.array(top_rgb, dtype=np.float32)[None, None, :] * (1.0 - y) + np.array(bot_rgb, dtype=np.float32)[None, None, :] * y, width, axis=1)
+def _paper_texture_canvas(w: int, h: int, top_rgb: tuple[int, int, int], bot_rgb: tuple[int, int, int], seed: int) -> Image.Image:
+    y = np.linspace(0.0, 1.0, h, dtype=np.float32)[:, None, None]
+    base = np.repeat(np.array(top_rgb, dtype=np.float32)[None, None, :] * (1.0 - y) + np.array(bot_rgb, dtype=np.float32)[None, None, :] * y, w, axis=1)
     rng = np.random.default_rng(seed)
-    grain = np.repeat(np.repeat(rng.normal(0.0, 5.2, (height // 2, width // 2, 1)).astype(np.float32), 2, axis=0), 2, axis=1)
-    stripes = np.sin(np.linspace(0.0, 14.0 * math.pi, width, dtype=np.float32)[None, :, None]) * 4.0
+    grain = np.repeat(np.repeat(rng.normal(0.0, 5.0, (h // 2, w // 2, 1)).astype(np.float32), 2, axis=0), 2, axis=1)
+    stripes = np.sin(np.linspace(0.0, 16.0 * math.pi, w, dtype=np.float32)[None, :, None]) * 3.8
     return Image.fromarray(np.clip(base + grain + stripes, 0, 255).astype(np.uint8), mode="RGB")
 
 
 def _cutout_rect(draw: ImageDraw.ImageDraw, box: list[int], radius: int, fill: tuple[int, int, int], border: int = 8) -> None:
     x0, y0, x1, y1 = box
-    draw.rounded_rectangle([x0 + 8, y0 + 12, x1 + 8, y1 + 12], radius=radius, fill=(28, 23, 19))
+    draw.rounded_rectangle([x0 + 8, y0 + 12, x1 + 8, y1 + 12], radius=radius, fill=(28, 22, 18))
     draw.rounded_rectangle([x0 - border, y0 - border, x1 + border, y1 + border], radius=radius + border // 2, fill=(248, 245, 238))
     draw.rounded_rectangle([x0, y0, x1, y1], radius=radius, fill=fill)
 
 
-def _draw_detailed_puppet(
-    draw: ImageDraw.ImageDraw,
-    cx: int,
-    cy: int,
-    t: float,
-    energy: float,
-    shirt_rgb: tuple[int, int, int],
-    scale: float = 1.25,
-    expression: str = "explain",
+def build_environment_backdrop(env_name: str, w: int, h: int) -> Image.Image:
+    """Build a rich, lived-in oversized paper-cutout world (1320x2200) so the virtual camera can smoothly pan & zoom."""
+    white = (248, 245, 238)
+    if env_name == "apartment":
+        img = _paper_texture_canvas(w, h, (242, 228, 198), (222, 200, 162), seed=11)
+        d = ImageDraw.Draw(img)
+        # Warm wooden wall door on left
+        _cutout_rect(d, [45, 260, 290, 1340], 10, (166, 124, 82), border=7)
+        d.ellipse([230, 820, 260, 850], fill=(234, 179, 8))
+        # Wall shelf with colorful paper books & potted plant
+        _cutout_rect(d, [355, 365, 625, 392], 6, (180, 136, 92), border=5)
+        for bx, bh, col in [(375, 95, (59, 130, 246)), (418, 110, (239, 68, 68)), (462, 88, (16, 185, 129))]:
+            d.rectangle([bx, 360 - bh, bx + 34, 360], fill=col, outline=white, width=3)
+        # Potted plant
+        d.polygon([(535, 360), (595, 360), (585, 305), (545, 305)], fill=(217, 119, 6), outline=white, width=3)
+        d.ellipse([530, 245, 570, 310], fill=(74, 154, 78))
+        d.ellipse([562, 250, 602, 312], fill=(54, 134, 62))
+        # Large window showing soft blue sky & distant city towers
+        _cutout_rect(d, [710, 120, 1250, 810], 14, (176, 198, 220), border=10)
+        d.rectangle([760, 370, 910, 810], fill=(120, 138, 160))
+        d.rectangle([975, 280, 1185, 810], fill=(96, 114, 138))
+        for wy in range(340, 760, 65):
+            d.rectangle([1015, wy, 1050, wy + 34], fill=(245, 228, 165))
+            d.rectangle([1095, wy, 1130, wy + 34], fill=(245, 228, 165))
+        d.line([980, 120, 980, 810], fill=white, width=14)
+        d.line([710, 470, 1250, 470], fill=white, width=14)
+        # Warm floor lamp
+        d.line([335, 760, 335, 1320], fill=(71, 85, 105), width=10)
+        d.polygon([(275, 760), (395, 760), (370, 650), (300, 650)], fill=(250, 244, 224), outline=white, width=5)
+        # Cozy blue paper sofa behind character
+        _cutout_rect(d, [410, 945, 1220, 1320], 34, (78, 106, 146), border=9)
+        # Warm rust floor rug
+        d.rectangle([0, 1320, w, h], fill=(156, 86, 56))
+        d.line([0, 1320, w, 1320], fill=white, width=8)
+        return img
+
+    if env_name == "store":
+        img = _paper_texture_canvas(w, h, (244, 220, 174), (218, 184, 130), seed=22)
+        d = ImageDraw.Draw(img)
+        # Hanging warm retail pendant lamps
+        for lx in (320, 660, 1000):
+            d.line([lx, 0, lx, 220], fill=(55, 48, 42), width=6)
+            d.pieslice([lx - 75, 190, lx + 75, 310], start=180, end=360, fill=(234, 179, 8), outline=white, width=5)
+        # Retail aisle shelves in midground with colorful product boxes & red sale tags
+        for sy in (520, 840, 1140):
+            _cutout_rect(d, [80, sy, w - 80, sy + 28], 6, (132, 92, 54), border=5)
+            for bx in range(130, w - 180, 155):
+                col = [(220, 38, 38), (37, 99, 235), (217, 119, 6), (22, 163, 74)][(bx + sy) % 4]
+                d.rounded_rectangle([bx, sy - 118, bx + 95, sy - 4], radius=10, fill=col, outline=white, width=4)
+                d.rectangle([bx + 15, sy + 4, bx + 78, sy + 36], fill=(250, 247, 240), outline=(220, 38, 38), width=3)
+        # Warm tile floor
+        d.rectangle([0, 1320, w, h], fill=(152, 118, 76))
+        d.line([0, 1320, w, 1320], fill=white, width=8)
+        return img
+
+    # city_night
+    img = _paper_texture_canvas(w, h, (24, 38, 66), (14, 24, 44), seed=33)
+    d = ImageDraw.Draw(img)
+    # Glowing paper cutout moon + soft halo
+    d.ellipse([930, 150, 1170, 390], fill=(38, 56, 92))
+    d.ellipse([975, 195, 1125, 345], fill=(248, 242, 214), outline=white, width=5)
+    # Twinkling paper stars
+    for sx, sy, sr in [(190, 220, 9), (410, 150, 7), (640, 260, 11), (820, 180, 8), (280, 420, 7), (1180, 440, 9)]:
+        d.polygon([(sx, sy - sr), (sx + sr // 2, sy), (sx, sy + sr), (sx - sr // 2, sy)], fill=(250, 247, 230))
+    # Corporate city skyline paper cutouts
+    for bx, bw, bh, col in [(60, 180, 520, (34, 52, 84)), (270, 210, 680, (28, 44, 72)), (520, 190, 560, (38, 58, 92)), (760, 230, 720, (26, 40, 68)), (1030, 220, 590, (34, 52, 84))]:
+        by0 = 1320 - bh
+        d.rectangle([bx - 5, by0 - 5, bx + bw + 5, 1320], fill=(210, 218, 230))
+        d.rectangle([bx, by0, bx + bw, 1320], fill=col)
+        for wy in range(by0 + 40, 1260, 75):
+            for wx in range(bx + 28, bx + bw - 35, 58):
+                if (wx + wy) % 3 != 0:
+                    d.rectangle([wx, wy, wx + 28, wy + 38], fill=(245, 215, 125))
+    # Night street ground
+    d.rectangle([0, 1320, w, h], fill=(32, 46, 56))
+    d.line([0, 1320, w, 1320], fill=white, width=8)
+    return img
+
+
+def _draw_puppet(
+    draw: ImageDraw.ImageDraw, cx: int, cy: int, t: float, energy: float, shirt_rgb: tuple[int, int, int], scale: float = 1.32, expression: str = "explain"
 ) -> None:
     step_t = math.floor(t * 8.0) / 8.0
-    bob = int(math.sin(step_t * 5.5) * 9 * scale)
+    bob = int(math.sin(step_t * 5.5) * 10 * scale)
     wig = int(math.cos(step_t * 7.0) * 3 * scale)
-    white = (248, 245, 238)
-    skin = (212, 158, 114)
-    brass = (234, 179, 8)
-    brass_rim = (140, 96, 10)
-    dark = (36, 28, 24)
+    white, skin, brass, brass_rim, dark = (248, 245, 238), (214, 160, 116), (234, 179, 8), (140, 96, 10), (36, 28, 24)
 
     def pin(px: int, py: int) -> None:
         r = max(5, int(7 * scale))
         draw.ellipse([px - r, py - r, px + r, py + r], fill=brass, outline=brass_rim, width=2)
 
     hip_y = cy + int(115 * scale) + bob
-    leg_w, leg_h = int(36 * scale), int(145 * scale)
+    leg_w, leg_h = int(36 * scale), int(148 * scale)
     for side in (-1, 1):
         lx = cx + side * int(42 * scale) + wig
         _cutout_rect(draw, [lx - leg_w // 2, hip_y, lx + leg_w // 2, hip_y + leg_h], 10, (51, 65, 85), border=6)
         pin(lx, hip_y + int(18 * scale))
         _cutout_rect(draw, [lx - int(32 * scale), hip_y + leg_h - 10, lx + int(34 * scale), hip_y + leg_h + int(28 * scale)], 12, (115, 68, 38), border=6)
 
-    tw, th = int(156 * scale), int(188 * scale)
+    tw, th = int(158 * scale), int(190 * scale)
     tx0, ty0 = cx - tw // 2 + wig, hip_y - th + int(14 * scale)
     _cutout_rect(draw, [tx0, ty0, tx0 + tw, ty0 + th], 24, shirt_rgb, border=7)
-    # Shirt collar + buttons for richer character detail
     draw.polygon([(cx + wig, ty0 + int(42 * scale)), (cx - int(28 * scale) + wig, ty0), (cx + int(28 * scale) + wig, ty0)], fill=white)
     for bi in range(3):
-        by = ty0 + int((62 + bi * 28) * scale)
+        by = ty0 + int((64 + bi * 28) * scale)
         draw.ellipse([cx - 4 + wig, by - 4, cx + 4 + wig, by + 4], fill=white)
 
     arm_wave = int(math.sin(step_t * 6.5) * 26 * scale)
     for side in (-1, 1):
-        sx = cx + side * (tw // 2 - int(6 * scale)) + wig
-        sy = ty0 + int(30 * scale)
-        ex = sx + side * int(62 * scale)
-        ey = sy + (int(-38 * scale) + arm_wave * side if expression == "shock" else int(46 * scale) + (arm_wave if side == 1 else -arm_wave // 2))
+        sx, sy = cx + side * (tw // 2 - int(6 * scale)) + wig, ty0 + int(30 * scale)
+        ex = sx + side * int(64 * scale)
+        ey = sy + (int(-40 * scale) + arm_wave * side if expression == "shock" else int(46 * scale) + (arm_wave if side == 1 else -arm_wave // 2))
         draw.line([sx, sy, ex, ey], fill=white, width=int(36 * scale))
         draw.line([sx, sy, ex, ey], fill=skin, width=int(24 * scale))
         draw.ellipse([ex - int(18 * scale), ey - int(18 * scale), ex + int(18 * scale), ey + int(18 * scale)], fill=white)
@@ -250,7 +297,6 @@ def _draw_detailed_puppet(
 
     hr = int(88 * scale)
     hx, hy = cx + wig, ny0 - hr + int(14 * scale)
-    # Ears
     for side in (-1, 1):
         ex = hx + side * (hr - 2)
         draw.ellipse([ex - 18, hy - 18, ex + 18, hy + 18], fill=white)
@@ -258,22 +304,19 @@ def _draw_detailed_puppet(
     draw.ellipse([hx - hr + 8, hy - hr + 12, hx + hr + 8, hy + hr + 12], fill=(28, 23, 19))
     draw.ellipse([hx - hr - 8, hy - hr - 8, hx + hr + 8, hy + hr + 8], fill=white)
     draw.ellipse([hx - hr, hy - hr, hx + hr, hy + hr], fill=skin)
-    # Hair + tuft spikes
     draw.pieslice([hx - hr - 2, hy - hr - 6, hx + hr + 2, hy + int(14 * scale)], start=190, end=350, fill=dark)
-    draw.polygon([(hx - 20, hy - hr + 6), (hx - 4, hy - hr - 28), (hx + 16, hy - hr + 6)], fill=dark)
+    draw.polygon([(hx - 22, hy - hr + 6), (hx - 4, hy - hr - 30), (hx + 18, hy - hr + 6)], fill=dark)
 
-    ey = hy - int(8 * scale)
-    ex_off = int(28 * scale)
+    ey, ex_off = hy - int(8 * scale), int(28 * scale)
     blink = (int(t * 10) % 37) == 0
-    # Expressive eyebrows
-    brow_tilt = 8 if expression in ("angry", "greedy") else (-6 if expression == "shock" else 0)
-    draw.line([hx - ex_off - 16, ey - 26 - brow_tilt, hx - ex_off + 14, ey - 26 + brow_tilt], fill=dark, width=6)
-    draw.line([hx + ex_off - 14, ey - 26 + brow_tilt, hx + ex_off + 16, ey - 26 - brow_tilt], fill=dark, width=6)
+    tilt = 8 if expression in ("angry", "greedy") else (-6 if expression == "shock" else 0)
+    draw.line([hx - ex_off - 16, ey - 26 - tilt, hx - ex_off + 14, ey - 26 + tilt], fill=dark, width=6)
+    draw.line([hx + ex_off - 14, ey - 26 + tilt, hx + ex_off + 16, ey - 26 - tilt], fill=dark, width=6)
 
     if expression == "greedy":
         for side in (-1, 1):
             ex = hx + side * ex_off
-            draw.ellipse([ex - 15, ey - 15, ex + 15, ey + 15], fill=(250, 204, 21), outline=dark, width=3)
+            draw.ellipse([ex - 16, ey - 16, ex + 16, ey + 16], fill=(250, 204, 21), outline=dark, width=3)
             draw.ellipse([ex - 4, ey - 4, ex + 4, ey + 4], fill=(255, 255, 255))
     elif blink:
         draw.line([hx - ex_off - 12, ey, hx - ex_off + 12, ey], fill=dark, width=5)
@@ -285,14 +328,137 @@ def _draw_detailed_puppet(
             draw.ellipse([ex - 5, ey - 5, ex + 5, ey + 5], fill=dark)
 
     my = hy + int(34 * scale)
-    mh = int(8 + energy * 24 * scale)
-    mw = int(24 * scale)
+    mh, mw = int(8 + energy * 24 * scale), int(24 * scale)
     draw.rounded_rectangle([hx - mw, my - mh // 2, hx + mw, my + mh // 2], radius=10, fill=(102, 34, 30), outline=dark, width=3)
 
 
-def draw_torn_paper_karaoke(
-    draw: ImageDraw.ImageDraw, cap: dict[str, Any] | None, t: float, width: int, y_center: int, font_cap: ImageFont.ImageFont
+def draw_foreground_scene(
+    draw: ImageDraw.ImageDraw,
+    scene: dict[str, Any],
+    w: int,
+    h: int,
+    t: float,
+    local_p: float,
+    energy: float,
+    is_dark_env: bool,
+    font_sm: ImageFont.ImageFont,
+    font_md: ImageFont.ImageFont,
 ) -> None:
+    visual = scene.get("visual", "puppet_hook")
+    items = scene.get("items") or []
+    cx, cy = w // 2, 955
+    ease = min(1.0, local_p * 3.5)
+    step_t = math.floor(t * 8.0) / 8.0
+    white, red, gold, dark = (248, 245, 238), (220, 38, 38), (234, 179, 8), (30, 24, 20)
+    # Auto-contrast text color (fixes dark text on dark navy sky!)
+    val_col = white if is_dark_env else dark
+
+    if visual == "puppet_hook":
+        _draw_puppet(draw, cx - 155, cy + 50, t, energy, shirt_rgb=(217, 119, 6), scale=1.35, expression="explain")
+        ty = cy - 115 + int(math.sin(step_t * 4.5) * 16)
+        _cutout_rect(draw, [cx + 75, ty - 110, cx + 365, ty + 110], 26, red)
+        draw.text((cx + 170, ty - 54), "$?", font=load_font(96), fill=white)
+
+    elif visual == "dynamic_bars":
+        defaults = [("LISTED", "$20"), ("TRAP FEE", "+$9"), ("PAID", "$29")]
+        bar_data = []
+        for i in range(3):
+            if i < len(items) and isinstance(items[i], (list, tuple)) and len(items[i]) >= 2:
+                bar_data.append((str(items[i][0]).upper()[:10], str(items[i][1])[:8]))
+            else:
+                bar_data.append(defaults[i])
+        heights, colors = [230, 380, 460], [(100, 116, 139), red, gold]
+        base_y, bw, gap = 1300, 230, 62
+        sx = cx - (3 * bw + 2 * gap) // 2
+        for (lbl, val), th, col in zip(bar_data, heights, colors):
+            bh = int(th * ease)
+            bx0, by0 = sx, base_y - bh
+            _cutout_rect(draw, [bx0, by0, bx0 + bw, base_y], 18, col)
+            vb = draw.textbbox((0, 0), val, font=font_md)
+            vx = bx0 + (bw - (vb[2] - vb[0])) // 2
+            # Crisp outline pill behind value so it pops on ANY background
+            _cutout_rect(draw, [vx - 18, by0 - 74, vx + (vb[2] - vb[0]) + 18, by0 - 16], 10, (30, 24, 20), border=4)
+            draw.text((vx, by0 - 66), val, font=font_md, fill=white)
+            lb = draw.textbbox((0, 0), lbl, font=font_sm)
+            draw.text((bx0 + (bw - (lb[2] - lb[0])) // 2, base_y + 20), lbl, font=font_sm, fill=white)
+            sx += bw + gap
+
+    elif visual == "fee_receipt":
+        _cutout_rect(draw, [cx - 310, 470, cx + 310, 1230], 24, (252, 250, 245), border=10)
+        draw.text((cx - 175, 510), "RECEIPT", font=load_font(54), fill=dark)
+        draw.line([cx - 255, 585, cx + 255, 585], fill=(148, 163, 184), width=4)
+        rows = items[:3] if len(items) >= 3 else [["BASE", "$20"], ["HIDDEN FEE", "+$9"], ["TOTAL", "$29"]]
+        ry = 645
+        for idx, r in enumerate(rows):
+            rl = str(r[0]).upper()[:12] if isinstance(r, (list, tuple)) and len(r) > 0 else "ITEM"
+            rv = str(r[1])[:9] if isinstance(r, (list, tuple)) and len(r) > 1 else "$0"
+            if idx == 1:
+                draw.rounded_rectangle([cx - 270, ry - 20, cx + 270, ry + 66], radius=14, fill=(254, 226, 226), outline=red, width=4)
+            col = red if idx == 1 else dark
+            draw.text((cx - 240, ry), rl, font=font_md, fill=col)
+            vb = draw.textbbox((0, 0), rv, font=font_md)
+            draw.text((cx + 240 - (vb[2] - vb[0]), ry), rv, font=font_md, fill=col)
+            ry += 170
+
+    elif visual == "real_brain":
+        _draw_puppet(draw, cx, cy + 120, t, energy, shirt_rgb=(21, 128, 61), scale=1.22, expression="greedy")
+        p = int(math.sin(step_t * 6.0) * 10)
+        bx, by = cx, 505
+        lobes = [(-95, 0, 115, 95), (95, 0, 115, 95), (-60, -56, 78, 65), (60, -56, 78, 65), (0, 22, 88, 72)]
+        for dx, dy, rx, ry in lobes:
+            draw.ellipse([bx + dx - rx - 9 - p, by + dy - ry - 9 - p, bx + dx + rx + 9 + p, by + dy + ry + 9 + p], fill=white)
+        for dx, dy, rx, ry in lobes:
+            draw.ellipse([bx + dx - rx - p, by + dy - ry - p, bx + dx + rx + p, by + dy + ry + p], fill=(236, 72, 153))
+        draw.line([bx, by - 102, bx, by + 92], fill=(157, 23, 77), width=6)
+        for sx, sy in [(bx - 96, by - 15), (bx + 86, by - 25), (bx + 26, by + 38)]:
+            draw.ellipse([sx - 13, sy - 13, sx + 13, sy + 13], fill=gold, outline=white, width=3)
+
+    elif visual == "money_drain":
+        _draw_puppet(draw, cx - 250, cy + 60, t, energy, shirt_rgb=(37, 99, 235), scale=1.25, expression="shock")
+        _cutout_rect(draw, [cx + 90, cy - 125, cx + 410, cy + 310], 28, (51, 65, 85))
+        draw.ellipse([cx + 165, cy - 10, cx + 335, cy + 160], fill=gold, outline=white, width=6)
+        draw.text((cx + 225, cy + 30), "$", font=load_font(78), fill=dark)
+        for c in range(5):
+            prog = (t * 0.92 + c * 0.2) % 1.0
+            px = int((cx - 115) + prog * 245)
+            py = int((cy - 20) - math.sin(prog * math.pi) * 200)
+            _cutout_rect(draw, [px - 46, py - 28, px + 46, py + 28], 8, (34, 197, 94), border=5)
+            draw.text((px - 12, py - 18), "$", font=font_sm, fill=white)
+
+    elif visual == "alarm_clock":
+        shake = int(math.sin(t * 28.0) * 12)
+        ax, ay, rad = cx + shake, cy - 25, 220
+        draw.ellipse([ax - 190, ay - 255, ax - 70, ay - 145], fill=red, outline=white, width=8)
+        draw.ellipse([ax + 70, ay - 255, ax + 190, ay - 145], fill=red, outline=white, width=8)
+        draw.ellipse([ax - rad - 10, ay - rad - 10, ax + rad + 10, ay + rad + 10], fill=white)
+        draw.ellipse([ax - rad, ay - rad, ax + rad, ay + rad], fill=(250, 247, 240), outline=dark, width=12)
+        for k in range(12):
+            a = k * (math.pi / 6.0)
+            draw.line([ax + int(math.cos(a) * 168), ay + int(math.sin(a) * 168), ax + int(math.cos(a) * 196), ay + int(math.sin(a) * 196)], fill=dark, width=6)
+        ang = t * 6.5 - math.pi / 2
+        draw.line([ax, ay, ax + int(math.cos(ang) * 155), ay + int(math.sin(ang) * 155)], fill=red, width=12)
+        draw.ellipse([ax - 18, ay - 18, ax + 18, ay + 18], fill=gold)
+
+    elif visual == "phone_trap":
+        _cutout_rect(draw, [cx - 220, 480, cx + 220, 1200], 46, (30, 41, 59), border=10)
+        pop = int(math.sin(step_t * 6.0) * 10)
+        _cutout_rect(draw, [cx - 170, 580 + pop, cx + 170, 710 + pop], 18, gold, border=6)
+        draw.text((cx - 130, 622 + pop), "FREE TRIAL!", font=font_sm, fill=dark)
+        _cutout_rect(draw, [cx - 165, 815, cx + 165, 925], 18, (34, 197, 94), border=6)
+        draw.text((cx - 112, 850), "ACCEPT NOW", font=font_sm, fill=white)
+        draw.text((cx - 88, 1105), "tiny hidden fee...", font=load_font(22), fill=(148, 163, 184))
+
+    else:
+        _draw_puppet(draw, cx - 165, cy + 60, t, energy, shirt_rgb=(15, 118, 110), scale=1.28, expression="explain")
+        sx, sy = cx + 185, cy + 25
+        sh = [(sx, sy - 185), (sx + 155, sy - 120), (sx + 128, sy + 70), (sx, sy + 185), (sx - 128, sy + 70), (sx - 155, sy - 120)]
+        draw.polygon([(p[0] + 8, p[1] + 10) for p in sh], fill=(25, 22, 18))
+        draw.polygon(sh, fill=(16, 185, 129), outline=white, width=10)
+        draw.line([sx - 52, sy + 6, sx - 8, sy + 56], fill=white, width=16)
+        draw.line([sx - 8, sy + 56, sx + 72, sy - 48], fill=white, width=16)
+
+
+def draw_torn_paper_karaoke(draw: ImageDraw.ImageDraw, cap: dict[str, Any] | None, t: float, width: int, y_center: int) -> None:
     if not cap:
         return
     words = cap.get("words") or [{"word": w, "start": cap["start"], "end": cap["end"]} for w in cap["text"].split()]
@@ -300,9 +466,9 @@ def draw_torn_paper_karaoke(
         return
 
     age = max(0.0, t - float(cap["start"]))
-    yc = y_center + int(max(0.0, 1.0 - age / 0.14) * 18)
+    yc = y_center + int(max(0.0, 1.0 - age / 0.13) * 16)
 
-    for fsz in (76, 66, 56, 48):
+    for fsz in (78, 68, 58, 48):
         font_cap = load_font(fsz)
         space_w = draw.textbbox((0, 0), " ", font=font_cap)[2]
         word_boxes, total_w, max_h = [], 0, 0
@@ -313,12 +479,12 @@ def draw_torn_paper_karaoke(
             word_boxes.append((wtxt, wobj, ww, wh))
             total_w += ww + (space_w if idx < len(words) - 1 else 0)
             max_h = max(max_h, wh)
-        if total_w <= width - 170:
+        if total_w <= width - 150:
             break
 
-    pad_x, pad_y = 44, 28
-    x0 = max(36, (width - (total_w + 2 * pad_x)) // 2)
-    x1 = min(width - 36, x0 + total_w + 2 * pad_x)
+    pad_x, pad_y = 40, 26
+    x0 = max(32, (width - (total_w + 2 * pad_x)) // 2)
+    x1 = min(width - 32, x0 + total_w + 2 * pad_x)
     y0, y1 = yc - max_h // 2 - pad_y, yc + max_h // 2 + pad_y
 
     step_t = int(t * 6)
@@ -346,155 +512,28 @@ def draw_torn_paper_karaoke(
         cur_x += ww + space_w
 
 
-def draw_scene_v3(
-    draw: ImageDraw.ImageDraw,
-    scene: dict[str, Any],
-    width: int,
-    height: int,
-    t: float,
-    local_p: float,
-    energy: float,
-    font_sm: ImageFont.ImageFont,
-    font_md: ImageFont.ImageFont,
-    font_lg: ImageFont.ImageFont,
-) -> None:
-    visual = scene.get("visual", "puppet_hook")
-    callout = scene.get("callout", "")
-    items = scene.get("items") or []
-    cx, cy = width // 2, 860
-    ease = min(1.0, local_p * 3.5)
-    step_t = math.floor(t * 8.0) / 8.0
-    white, red, gold, dark = (248, 245, 238), (220, 38, 38), (234, 179, 8), (30, 24, 20)
+def virtual_camera_crop(world_img: Image.Image, out_w: int, out_h: int, cam_mode: str, local_p: float) -> Image.Image:
+    """Smooth eased camera pan & zoom across the oversized 1320x2200 paper-cutout world."""
+    ww, wh = world_img.size
+    eased = local_p * local_p * (3.0 - 2.0 * local_p)  # Smoothstep
+    if cam_mode == "zoom_in":
+        zoom = 1.0 + 0.18 * eased
+        cx, cy = ww * 0.50, wh * 0.48
+    elif cam_mode == "zoom_out":
+        zoom = 1.18 - 0.16 * eased
+        cx, cy = ww * 0.50, wh * 0.48
+    elif cam_mode == "pan_right":
+        zoom = 1.08
+        cx, cy = ww * (0.44 + 0.12 * eased), wh * 0.48
+    else:  # pan_left
+        zoom = 1.08
+        cx, cy = ww * (0.56 - 0.12 * eased), wh * 0.48
 
-    # Lowered warm craft-paper horizon (y=1200) so upper 63% is rich full-scale animation + lower holds crisp captions
-    draw.rectangle([0, 1200, width, height], fill=(154, 114, 68))
-    draw.line([0, 1200, width, 1200], fill=white, width=8)
-    # Subtle craft grass tufts along horizon
-    for gx in range(70, width, 165):
-        draw.polygon([(gx, 1200), (gx + 10, 1172), (gx + 22, 1200)], fill=(122, 148, 72))
-
-    if visual == "puppet_hook":
-        _draw_detailed_puppet(draw, cx - 140, cy + 55, t, energy, shirt_rgb=(217, 119, 6), scale=1.28, expression="explain")
-        ty = cy - 110 + int(math.sin(step_t * 4.5) * 14)
-        _cutout_rect(draw, [cx + 80, ty - 105, cx + 355, ty + 105], 26, red)
-        draw.text((cx + 170, ty - 52), "$?", font=load_font(92), fill=white)
-
-    elif visual == "dynamic_bars":
-        # Dynamic topic-specific 3 bars (NEVER hardcoded popcorn!)
-        defaults = [("BASE", "$100"), ("HIDDEN FEE", "+$30"), ("FINAL", "$130")]
-        bar_data = []
-        for i in range(3):
-            if i < len(items) and isinstance(items[i], (list, tuple)) and len(items[i]) >= 2:
-                bar_data.append((str(items[i][0]).upper()[:10], str(items[i][1])[:8]))
-            else:
-                bar_data.append(defaults[i])
-        heights = [220, 360, 440]
-        colors = [(100, 116, 139), red, gold]
-        base_y = 1185
-        bw, gap = 225, 58
-        sx = cx - (3 * bw + 2 * gap) // 2
-        for i, ((lbl, val), th, col) in enumerate(zip(bar_data, heights, colors)):
-            bh = int(th * ease)
-            bx0, by0 = sx + i * (bw + gap), base_y - bh
-            _cutout_rect(draw, [bx0, by0, bx0 + bw, base_y], 18, col)
-            vb = draw.textbbox((0, 0), val, font=font_md)
-            draw.text((bx0 + (bw - (vb[2] - vb[0])) // 2, by0 - 62), val, font=font_md, fill=dark)
-            lb = draw.textbbox((0, 0), lbl, font=font_sm)
-            draw.text((bx0 + (bw - (lb[2] - lb[0])) // 2, base_y + 18), lbl, font=font_sm, fill=white)
-
-    elif visual == "fee_receipt":
-        # Paper-cutout itemized bill / ticket breakdown with RED highlighted hidden fee!
-        _cutout_rect(draw, [cx - 290, 420, cx + 290, 1135], 22, (252, 250, 245), border=10)
-        draw.text((cx - 175, 455), "PRICE RECEIPT", font=font_md, fill=dark)
-        draw.line([cx - 240, 520, cx + 240, 520], fill=(148, 163, 184), width=4)
-        rows = items[:3] if len(items) >= 3 else [["BASE FARE", "$199"], ["HIDDEN FEE", "+$59"], ["YOU PAY", "$258"]]
-        ry = 575
-        for idx, r in enumerate(rows):
-            rl = str(r[0]).upper()[:12] if isinstance(r, (list, tuple)) and len(r) > 0 else "ITEM"
-            rv = str(r[1])[:9] if isinstance(r, (list, tuple)) and len(r) > 1 else "$0"
-            if idx == 1:
-                draw.rounded_rectangle([cx - 255, ry - 18, cx + 255, ry + 62], radius=14, fill=(254, 226, 226), outline=red, width=4)
-            col = red if idx == 1 else dark
-            draw.text((cx - 225, ry), rl, font=font_md, fill=col)
-            vb = draw.textbbox((0, 0), rv, font=font_md)
-            draw.text((cx + 225 - (vb[2] - vb[0]), ry), rv, font=font_md, fill=col)
-            ry += 155
-
-    elif visual == "real_brain":
-        # Detailed 2D paper-cutout Brain (two bumpy hemispheres + neural sparks) above puppet
-        _draw_detailed_puppet(draw, cx, cy + 125, t, energy, shirt_rgb=(21, 128, 61), scale=1.1, expression="greedy")
-        p = int(math.sin(step_t * 6.0) * 10)
-        bx, by = cx, 445
-        for dx, dy, rx, ry in [(-85, 0, 105, 88), (85, 0, 105, 88), (-55, -52, 72, 60), (55, -52, 72, 60), (0, 20, 82, 68)]:
-            draw.ellipse([bx + dx - rx - 8 - p, by + dy - ry - 8 - p, bx + dx + rx + 8 + p, by + dy + ry + 8 + p], fill=white)
-        for dx, dy, rx, ry in [(-85, 0, 105, 88), (85, 0, 105, 88), (-55, -52, 72, 60), (55, -52, 72, 60), (0, 20, 82, 68)]:
-            draw.ellipse([bx + dx - rx - p, by + dy - ry - p, bx + dx + rx + p, by + dy + ry + p], fill=(236, 72, 153))
-        draw.line([bx, by - 95, bx, by + 85], fill=(157, 23, 77), width=6)
-        # Flashing synapse sparks
-        for sx, sy in [(bx - 90, by - 15), (bx + 80, by - 25), (bx + 25, by + 35)]:
-            draw.ellipse([sx - 12, sy - 12, sx + 12, sy + 12], fill=gold, outline=white, width=3)
-
-    elif visual == "money_drain":
-        _draw_detailed_puppet(draw, cx - 230, cy + 65, t, energy, shirt_rgb=(37, 99, 235), scale=1.18, expression="shock")
-        _cutout_rect(draw, [cx + 85, cy - 115, cx + 385, cy + 285], 28, (51, 65, 85))
-        draw.ellipse([cx + 155, cy - 5, cx + 315, cy + 155], fill=gold, outline=white, width=6)
-        draw.text((cx + 210, cy + 32), "$", font=load_font(74), fill=dark)
-        for c in range(5):
-            prog = (t * 0.9 + c * 0.2) % 1.0
-            px = int((cx - 105) + prog * 235)
-            py = int((cy - 20) - math.sin(prog * math.pi) * 185)
-            _cutout_rect(draw, [px - 44, py - 26, px + 44, py + 26], 8, (34, 197, 94), border=5)
-            draw.text((px - 12, py - 18), "$", font=font_sm, fill=white)
-
-    elif visual == "alarm_clock":
-        # Shaking twin-bell alarm clock with tick marks
-        shake = int(math.sin(t * 28.0) * 10)
-        ax, ay, rad = cx + shake, cy - 35, 205
-        # Twin bells on top
-        draw.ellipse([ax - 175, ay - 235, ax - 65, ay - 135], fill=red, outline=white, width=7)
-        draw.ellipse([ax + 65, ay - 235, ax + 175, ay - 135], fill=red, outline=white, width=7)
-        draw.ellipse([ax - rad - 10, ay - rad - 10, ax + rad + 10, ay + rad + 10], fill=white)
-        draw.ellipse([ax - rad, ay - rad, ax + rad, ay + rad], fill=(250, 247, 240), outline=dark, width=12)
-        for k in range(12):
-            a = k * (math.pi / 6.0)
-            draw.line([ax + int(math.cos(a) * 155), ay + int(math.sin(a) * 155), ax + int(math.cos(a) * 182), ay + int(math.sin(a) * 182)], fill=dark, width=6)
-        ang = t * 6.5 - math.pi / 2
-        draw.line([ax, ay, ax + int(math.cos(ang) * 145), ay + int(math.sin(ang) * 145)], fill=red, width=12)
-        draw.ellipse([ax - 18, ay - 18, ax + 18, ay + 18], fill=gold)
-
-    elif visual == "phone_trap":
-        _cutout_rect(draw, [cx - 210, 445, cx + 210, 1110], 44, (30, 41, 59), border=10)
-        pop = int(math.sin(step_t * 6.0) * 10)
-        _cutout_rect(draw, [cx - 160, 540 + pop, cx + 160, 660 + pop], 18, gold, border=6)
-        draw.text((cx - 125, 578 + pop), "FREE TRIAL!", font=font_sm, fill=dark)
-        _cutout_rect(draw, [cx - 155, 760, cx + 155, 865], 18, (34, 197, 94), border=6)
-        draw.text((cx - 110, 792), "ACCEPT NOW", font=font_sm, fill=white)
-        draw.text((cx - 82, 1020), "tiny hidden fee...", font=load_font(22), fill=(148, 163, 184))
-
-    else:  # hero_shield
-        _draw_detailed_puppet(draw, cx - 155, cy + 65, t, energy, shirt_rgb=(15, 118, 110), scale=1.2, expression="explain")
-        sx, sy = cx + 175, cy + 25
-        sh = [(sx, sy - 175), (sx + 145, sy - 115), (sx + 120, sy + 65), (sx, sy + 175), (sx - 120, sy + 65), (sx - 145, sy - 115)]
-        draw.polygon([(p[0] + 8, p[1] + 10) for p in sh], fill=(25, 22, 18))
-        draw.polygon(sh, fill=(16, 185, 129), outline=white, width=10)
-        draw.line([sx - 50, sy + 5, sx - 8, sy + 52], fill=white, width=15)
-        draw.line([sx - 8, sy + 52, sx + 68, sy - 46], fill=white, width=15)
-
-    # Dynamic scene callout stamp (shown after 2.5s hook banner clears — zero overlap!)
-    if callout and t > 2.5:
-        cb = draw.textbbox((0, 0), callout, font=font_sm)
-        cw, ch = cb[2] - cb[0], cb[3] - cb[1]
-        cx0 = (width - (cw + 48)) // 2
-        _cutout_rect(draw, [cx0, 225, cx0 + cw + 48, 225 + ch + 22], 14, red, border=5)
-        draw.text((cx0 + 24, 234), callout, font=font_sm, fill=white)
-
-
-def apply_micro_zoom(img: Image.Image, zoom: float) -> Image.Image:
-    if zoom <= 1.001:
-        return img
-    w, h = img.size
-    cw, ch = int(w / zoom), int(h / zoom)
-    return img.crop(((w - cw) // 2, (h - ch) // 2, (w - cw) // 2 + cw, (h - ch) // 2 + ch)).resize((w, h), Image.Resampling.BILINEAR)
+    cw = int(out_w / zoom)
+    ch = int(out_h / zoom)
+    left = max(0, min(ww - cw, int(cx - cw / 2)))
+    top = max(0, min(wh - ch, int(cy - ch / 2)))
+    return world_img.crop((left, top, left + cw, top + ch)).resize((out_w, out_h), Image.Resampling.BILINEAR)
 
 
 def render_short_video(
@@ -505,7 +544,7 @@ def render_short_video(
     hook_headline: str,
     brand_tag: str,
     scenes: list[dict[str, Any]] | None = None,
-    bgm_volume: float = 0.14,
+    bgm_volume: float = 0.16,
     width: int = 1080,
     height: int = 1920,
     fps: int = 24,
@@ -517,26 +556,19 @@ def render_short_video(
 
     if not scenes:
         scenes = [
-            {"visual": "puppet_hook", "callout": "HIDDEN TRAP", "items": []},
-            {"visual": "fee_receipt", "callout": "EXTRA FEE", "items": []},
-            {"visual": "real_brain", "callout": "BRAIN BIAS", "items": []},
-            {"visual": "money_drain", "callout": "MONEY DRAIN", "items": []},
-            {"visual": "alarm_clock", "callout": "FAKE TIMER", "items": []},
-            {"visual": "hero_shield", "callout": "BEAT IT", "items": []},
+            {"visual": "puppet_hook", "env": "store", "camera": "zoom_in", "items": []},
+            {"visual": "fee_receipt", "env": "store", "camera": "pan_right", "items": []},
+            {"visual": "real_brain", "env": "city_night", "camera": "zoom_in", "items": []},
+            {"visual": "money_drain", "env": "apartment", "camera": "pan_left", "items": []},
+            {"visual": "hero_shield", "env": "apartment", "camera": "zoom_out", "items": []},
         ]
 
-    bg_palettes = [
-        make_paper_bg(width, height, (242, 212, 155), (218, 175, 108), seed=1),
-        make_paper_bg(width, height, (235, 226, 205), (196, 179, 146), seed=2),
-        make_paper_bg(width, height, (34, 48, 76), (22, 34, 54), seed=3),
-    ]
+    # Oversized 1320x2200 worlds for genuine cinema camera pan/zoom
+    world_w, world_h = 1320, 2200
+    worlds = {name: build_environment_backdrop(name, world_w, world_h) for name in ("apartment", "store", "city_night")}
 
-    font_badge = load_font(30)
-    font_hook = load_font(44)
-    font_cap = load_font(78)
-    font_sm = load_font(32)
-    font_md = load_font(44)
-    font_lg = load_font(56)
+    font_sm = load_font(34)
+    font_md = load_font(46)
 
     repo_bgm = Path(__file__).resolve().parent.parent / "bgm.mp3"
     tmp_bgm = None
@@ -545,11 +577,20 @@ def render_short_video(
     else:
         tmp_bgm = tempfile.NamedTemporaryFile(suffix=".wav", delete=False)
         tmp_bgm.close()
-        bgm_input = synthesize_warm_groove_bgm(duration, Path(tmp_bgm.name))
+        bgm_input = synthesize_warm_lofi_bgm(duration, Path(tmp_bgm.name))
 
     tmp_sfx = tempfile.NamedTemporaryFile(suffix=".wav", delete=False)
     tmp_sfx.close()
-    sfx_input = synthesize_sfx_track(duration, scenes, captions, Path(tmp_sfx.name))
+    sfx_input = synthesize_sfx_track(duration, scenes, Path(tmp_sfx.name))
+
+    # Sidechain audio ducking: BGM automatically dips cleanly whenever voice speaks!
+    filter_complex = (
+        f"[1:a]asplit=2[vo][vo_sc];"
+        f"[2:a]volume={bgm_volume}[bg_raw];"
+        f"[bg_raw][vo_sc]sidechaincompress=threshold=0.04:ratio=5:attack=25:release=250[bg_duck];"
+        f"[3:a]volume=0.45[fx];"
+        f"[vo][bg_duck][fx]amix=inputs=3:duration=first:dropout_transition=2[aout]"
+    )
 
     ffmpeg_cmd = [
         "ffmpeg", "-y",
@@ -558,10 +599,9 @@ def render_short_video(
         "-i", str(audio_path),
         "-stream_loop", "-1", "-i", str(bgm_input),
         "-i", str(sfx_input),
-        "-filter_complex",
-        f"[1:a]volume=1.05[vo];[2:a]volume={bgm_volume}[bg];[3:a]volume=0.40[fx];[vo][bg][fx]amix=inputs=3:duration=first:dropout_transition=2[aout]",
+        "-filter_complex", filter_complex,
         "-map", "0:v:0", "-map", "[aout]",
-        "-c:v", "libx264", "-preset", "medium", "-crf", "20", "-pix_fmt", "yuv420p",
+        "-c:v", "libx264", "-preset", "medium", "-crf", "19", "-pix_fmt", "yuv420p",
         "-c:a", "aac", "-b:a", "192k", "-shortest", "-movflags", "+faststart",
         str(output_mp4),
     ]
@@ -578,50 +618,38 @@ def render_short_video(
             scene_f = progress * len(scenes)
             s_idx = min(len(scenes) - 1, int(scene_f))
             local_p = scene_f - s_idx
-            cur_scene = scenes[s_idx]
+            cur = scenes[s_idx]
+            env_name = cur.get("env", "apartment")
+            if env_name not in worlds:
+                env_name = "apartment"
 
-            scene_img = bg_palettes[s_idx % len(bg_palettes)].copy()
-            draw_scene_v3(
-                ImageDraw.Draw(scene_img), cur_scene, width, height, t, local_p, energy, font_sm, font_md, font_lg
+            # Draw character & props inside the full 1320x2200 lived-in paper world
+            w_img = worlds[env_name].copy()
+            draw_foreground_scene(
+                ImageDraw.Draw(w_img),
+                cur,
+                world_w,
+                world_h,
+                t,
+                local_p,
+                energy,
+                is_dark_env=(env_name == "city_night"),
+                font_sm=font_sm,
+                font_md=font_md,
             )
-            frame = apply_micro_zoom(scene_img, zoom=1.0 + local_p * 0.05)
+
+            # Virtual camera smooth pan & zoom to 1080x1920 cinema frame (ZERO robotic top template clutter!)
+            frame = virtual_camera_crop(w_img, width, height, cur.get("camera", "zoom_in"), local_p)
             draw = ImageDraw.Draw(frame)
 
-            # Top badge + progress dots
-            b_str = badge_text.upper()
-            bb = draw.textbbox((0, 0), b_str, font=font_badge)
-            bw, bh = bb[2] - bb[0], bb[3] - bb[1]
-            bx0 = (width - (bw + 56)) // 2
-            _cutout_rect(draw, [bx0, 105, bx0 + bw + 56, 105 + bh + 22], 16, (30, 24, 20), border=5)
-            draw.text((bx0 + 28, 114), b_str, font=font_badge, fill=(250, 204, 21))
-
-            dot_gap = 24
-            dx0 = (width - (len(scenes) - 1) * dot_gap) // 2
-            for di in range(len(scenes)):
-                dx = dx0 + di * dot_gap
-                r = 7 if di == s_idx else 5
-                draw.ellipse([dx - r, 185 - r, dx + r, 185 + r], fill=(220, 38, 38) if di <= s_idx else (248, 245, 238), outline=(30, 24, 20), width=2)
-
-            # Opening 2.5s hook banner
-            if t <= 2.5 and hook_headline:
-                hy = 212
-                for line in textwrap.wrap(hook_headline.upper(), width=24)[:2]:
-                    lb = draw.textbbox((0, 0), line, font=font_hook)
-                    lw, lh = lb[2] - lb[0], lb[3] - lb[1]
-                    hx0 = (width - (lw + 44)) // 2
-                    _cutout_rect(draw, [hx0, hy, hx0 + lw + 44, hy + lh + 18], 12, (220, 38, 38), border=5)
-                    draw.text((hx0 + 22, hy + 7), line, font=font_hook, fill=(255, 255, 255))
-                    hy += lh + 26
-
-            # Guaranteed Torn-Paper RED Karaoke Captions (prime safe zone y=1410)
+            # Clean torn-paper RED karaoke captions at bottom safe-zone (just like @og_sayak!)
             active_cap = None
             for cap in captions:
                 if cap["start"] <= t <= cap["end"] + 0.16:
                     active_cap = cap
                     break
-            draw_torn_paper_karaoke(draw, active_cap, t, width, y_center=1410, font_cap=font_cap)
+            draw_torn_paper_karaoke(draw, active_cap, t, width, y_center=1430)
 
-            draw.rectangle([0, 0, int(width * progress), 10], fill=(220, 38, 38))
             proc.stdin.write(frame.tobytes())
     finally:
         proc.stdin.close()
