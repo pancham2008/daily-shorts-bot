@@ -5,7 +5,7 @@
   "voice": "en-US-AndrewMultilingualNeural",
   "voice_rate": "+9%",
   "voice_pitch": "+0Hz",
-  "privacy_status": "private",
+  "privacy_status": "public",
   "category_id": "27",
   "made_for_kids": false,
   "gemini_model": "gemini-2.5-flash",
@@ -20,13 +20,17 @@
   "presets": {
     "money_traps": {
       "badge": "HIDDEN MONEY TRAP",
-      "niche_prompt": "USA & global everyday money traps, behavioral economics, retail/app dark patterns, airline/hotel junk fees, and subscription tricks told as a gripping 45-second micro-story. Start with a relatable real-life dollar moment (e.g., checkout screen, coffee shop, flight booking, free trial), expose the hidden psychological twist with concrete US dollar math, and end with a sharp 1-sentence takeaway that makes viewers feel smarter. 105 to 130 punchy spoken words.",
+      "niche_prompt": "USA & global everyday money traps, behavioral economics, retail/app dark patterns, airline/hotel junk fees, and subscription tricks told as a gripping 45-second micro-story. Start with a relatable real-life dollar moment, expose the hidden psychological twist with concrete US dollar math, and end with a sharp 1-sentence takeaway. 105 to 130 punchy spoken words.",
       "default_tags": [
         "Shorts",
+        "YouTubeShorts",
         "MoneyPsychology",
+        "PricingTraps",
         "ConsumerTraps",
         "BehavioralEconomics",
         "PersonalFinance",
+        "SmartMoney",
+        "HiddenFees",
         "2DAnimation"
       ]
     }
