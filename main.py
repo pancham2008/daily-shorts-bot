@@ -1,4 +1,4 @@
-"""Self-improving daily 6:00 AM IST YouTube Shorts autopilot with automatic performance analytics."""
+"""Self-improving, trend-aware daily 6:00 AM IST YouTube Shorts autopilot."""
 
 import argparse
 import json
@@ -6,6 +6,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from src.analyze_performance import analyze_channel_performance, load_history, save_history
+from src.fetch_trending import fetch_trending_headlines
 from src.generate_script import generate_short_script, load_used_topics, save_used_topic
 from src.generate_voice import generate_voiceover
 from src.render_video import render_short_video
@@ -13,7 +14,7 @@ from src.upload_youtube import upload_short
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Daily 6:00 AM IST Self-Improving YouTube Shorts Autopilot")
+    parser = argparse.ArgumentParser(description="Daily 6:00 AM IST Trend-Aware Self-Improving YouTube Shorts Autopilot")
     parser.add_argument("--dry-run", action="store_true", help="Generate video locally without uploading to YouTube")
     parser.add_argument("--config", default="config.json", help="Path to config.json")
     args = parser.parse_args()
@@ -30,13 +31,21 @@ def main() -> None:
     preset = config["presets"][preset_name]
     video_cfg = config["video"]
 
-    print("[1/5] Analyzing past uploaded Shorts (views, likes, comments)...")
+    print("[1/6] Analyzing past uploaded Shorts (views, likes, comments)...")
     analytics_feedback = analyze_channel_performance(history_path=history_path, report_path=report_path)
-    print(f"      Insights ready ({report_path.name}).")
 
-    print(f"[2/5] Generating self-improved 2D Cinema script ({preset_name})...")
     used_topics = load_used_topics(used_topics_path)
-    meta = generate_short_script(config=config, used_topics=used_topics, analytics_feedback=analytics_feedback)
+    print("[2/6] Fetching fresh trending USA consumer/pricing/tech RSS headlines...")
+    trending_context = fetch_trending_headlines(used_topics=used_topics, max_items=6)
+    print(f"      Trending headlines loaded: {'yes' if trending_context else 'fallback to evergreen'}")
+
+    print(f"[3/6] Generating trend-aware 2D Cinema script ({preset_name})...")
+    meta = generate_short_script(
+        config=config,
+        used_topics=used_topics,
+        analytics_feedback=analytics_feedback,
+        trending_context=trending_context,
+    )
     print(f"      Topic: {meta['topic']}")
     print(f"      Title: {meta['title']}")
 
@@ -45,7 +54,7 @@ def main() -> None:
     captions_path = out_dir / f"captions_{stamp}.json"
     video_path = out_dir / f"short_{stamp}.mp4"
 
-    print("[3/5] Generating neural voiceover & word-level captions via edge-tts...")
+    print("[4/6] Generating neural voiceover & word-level captions via edge-tts...")
     captions = generate_voiceover(
         script_text=meta["script"],
         mp3_path=mp3_path,
@@ -56,7 +65,7 @@ def main() -> None:
         max_words_per_caption=video_cfg.get("max_words_per_caption", 3),
     )
 
-    print("[4/5] Rendering 1080x1920 2D Paper-Cutout Cinema video + sidechain BGM + SFX...")
+    print("[5/6] Rendering 1080x1920 2D Paper-Cutout Cinema video + sidechain BGM + SFX...")
     render_short_video(
         audio_path=mp3_path,
         captions=captions,
@@ -72,10 +81,10 @@ def main() -> None:
     )
 
     if args.dry_run:
-        print("[5/5] Dry-run enabled — skipping YouTube upload.")
+        print("[6/6] Dry-run enabled — skipping YouTube upload.")
         return
 
-    print("[5/5] Uploading PUBLIC Short to YouTube via YouTube Data API v3...")
+    print("[6/6] Uploading PUBLIC Short to YouTube via YouTube Data API v3...")
     merged_tags = list(dict.fromkeys(meta.get("tags", []) + preset.get("default_tags", [])))[:15]
     result = upload_short(
         video_path=video_path,
