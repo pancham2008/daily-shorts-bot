@@ -1,0 +1,63 @@
+{
+  "preset": "horror",
+  "custom_niche": "",
+  "language": "English",
+  "voice": "en-US-AndrewMultilingualNeural",
+  "voice_rate": "-4%",
+  "voice_pitch": "-2Hz",
+  "privacy_status": "private",
+  "category_id": "24",
+  "made_for_kids": false,
+  "gemini_model": "gemini-2.5-flash",
+  "video": {
+    "width": 1080,
+    "height": 1920,
+    "fps": 30,
+    "max_words_per_caption": 4,
+    "brand_tag": "@PanchamDocs"
+  },
+  "presets": {
+    "horror": {
+      "badge": "PSYCHOLOGICAL HORROR",
+      "accent_hex": "#E11D48",
+      "bg_top_hex": "#07070B",
+      "bg_bottom_hex": "#16070D",
+      "niche_prompt": "Original 100% fictional adult psychological horror micro-story (audio-first, eerie realism, auditory/perceptual uncanny twist, zero cheap jump scares, zero gore). 120 to 165 spoken words.",
+      "default_tags": [
+        "Shorts",
+        "PsychologicalHorror",
+        "HorrorStory",
+        "Creepy",
+        "AudioHorror"
+      ]
+    },
+    "documentary": {
+      "badge": "DARK DOCUMENTARY",
+      "accent_hex": "#F59E0B",
+      "bg_top_hex": "#080B10",
+      "bg_bottom_hex": "#111827",
+      "niche_prompt": "True-story style dark mystery, historical enigma, or geopolitics/science micro-documentary with an unforgettable 2-second hook and a sharp final twist. 130 to 170 spoken words.",
+      "default_tags": [
+        "Shorts",
+        "Documentary",
+        "Mystery",
+        "History",
+        "Facts"
+      ]
+    },
+    "facts": {
+      "badge": "DAILY DEEP FACT",
+      "accent_hex": "#38BDF8",
+      "bg_top_hex": "#070B14",
+      "bg_bottom_hex": "#0F172A",
+      "niche_prompt": "Mind-blowing, lesser-known verified science, psychology, or world fact explained crisply with a 2-second curiosity hook. 120 to 155 spoken words.",
+      "default_tags": [
+        "Shorts",
+        "DidYouKnow",
+        "Facts",
+        "Psychology",
+        "Science"
+      ]
+    }
+  }
+}
