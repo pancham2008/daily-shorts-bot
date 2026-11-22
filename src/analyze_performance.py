@@ -1,4 +1,4 @@
-"""Self-learning YouTube Shorts analytics: Test all 5 Video Types first, then 80% Exploit Winner (repeats allowed) + Hook A/B + Viral Part-2."""
+"""Self-learning YouTube Shorts analytics: Multi-Type Video Rotation, Hook A/B Testing & Viral Part-2 Detector."""
 
 import json
 import os
@@ -97,19 +97,16 @@ def _fetch_public_views_fallback(video_id: str) -> dict[str, int]:
         return {"views": 0, "likes": 0, "comments": 0}
 
 
-def _pick_winner_bandit(keys: list[str], scores_map: dict[str, list[int]], exploit_prob: float = 0.80) -> tuple[str, dict[str, float]]:
-    """Test every type once first (first 5 days), then 80% exploit the #1 winning type (repeats allowed) and 20% explore."""
+def _pick_bandit(keys: list[str], scores_map: dict[str, list[int]], last_used: str | None, exploit_prob: float = 0.65) -> tuple[str, dict[str, float]]:
     avgs = {k: (sum(scores_map[k]) / len(scores_map[k]) if scores_map[k] else 0.0) for k in keys}
-    untested = [k for k in keys if not scores_map[k]]
+    # Never repeat yesterday's exact type so every day feels fresh!
+    allowed = [k for k in keys if k != last_used] or keys
+    untested = [k for k in allowed if not scores_map[k]]
     if untested:
         return untested[0], avgs
-
-    best = max(keys, key=lambda k: avgs[k])
-    if random.random() < exploit_prob and avgs[best] > 0:
-        return best, avgs
-
-    others = [k for k in keys if k != best] or keys
-    return random.choice(others), avgs
+    if random.random() < exploit_prob and any(avgs[k] > 0 for k in allowed):
+        return max(allowed, key=lambda k: avgs[k]), avgs
+    return random.choice(allowed), avgs
 
 
 def analyze_channel_performance(history_path: Path, report_path: Path, skip_network: bool = False) -> dict[str, Any]:
@@ -141,8 +138,10 @@ def analyze_channel_performance(history_path: Path, report_path: Path, skip_netw
         if hs in hook_scores:
             hook_scores[hs].append(int(v.get("score", 0)))
 
-    chosen_type, type_avgs = _pick_winner_bandit(list(VIDEO_TYPES.keys()), type_scores, exploit_prob=0.80)
-    chosen_hook, hook_avgs = _pick_winner_bandit(list(HOOK_STYLES.keys()), hook_scores, exploit_prob=0.80)
+    last_type = videos[-1].get("video_type") if videos else None
+    last_hook = videos[-1].get("hook_style") if videos else None
+    chosen_type, type_avgs = _pick_bandit(list(VIDEO_TYPES.keys()), type_scores, last_type, exploit_prob=0.65)
+    chosen_hook, hook_avgs = _pick_bandit(list(HOOK_STYLES.keys()), hook_scores, last_hook, exploit_prob=0.70)
 
     # Viral Part-2 Detector
     part2_target = None

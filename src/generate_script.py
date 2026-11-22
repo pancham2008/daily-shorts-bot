@@ -1,4 +1,4 @@
-"""Generate a self-improving, trend-aware USA 2D Cinema Short script with rich topic hashtags."""
+"""Generate a diverse, shocking-hook USA 2D Cinema Short with spoken Comment-Bait Question & Subscribe CTA."""
 
 import json
 import os
@@ -58,11 +58,11 @@ def _call_groq(api_key: str, prompt: str) -> str:
                 "messages": [
                     {
                         "role": "system",
-                        "content": "You are a data-driven USA YouTube Shorts strategist & scriptwriter. Return ONLY one valid JSON object.",
+                        "content": "You are a viral USA YouTube Shorts storyteller. Return ONLY one valid JSON object.",
                     },
                     {"role": "user", "content": prompt},
                 ],
-                "temperature": 0.85,
+                "temperature": 0.9,
                 "max_tokens": 2300,
             }
         ).encode("utf-8")
@@ -72,7 +72,7 @@ def _call_groq(api_key: str, prompt: str) -> str:
             headers={
                 "Authorization": f"Bearer {api_key}",
                 "Content-Type": "application/json",
-                "User-Agent": "daily-shorts-bot/5.1",
+                "User-Agent": "daily-shorts-bot/7.0",
             },
             method="POST",
         )
@@ -120,26 +120,27 @@ def generate_short_script(
 
     prompt = f"""Write ONE viral USA-audience 2D animated YouTube Short script and 10-scene cinematic storyboard.
 
-Niche & Style:
+Core Channel Niche:
 {niche_desc}
 
 Language: {language}
 
-{trending_context}
-
 {analytics_feedback}
 
-Previously used topics (DO NOT repeat):
+{trending_context}
+
+Previously used topics (NEVER repeat):
 {avoid_block}
 
-USA High-Retention Script Formula:
-1. Hook (0-3s): Open mid-story with a shocking relatable US dollar moment that stops scrolling instantly. Never say "Hey guys".
-2. Twist (3-15s): Reveal the hidden corporate design, recent price hike, or psychological trick with concrete numbers.
-3. Mechanism (15-32s): Explain in conversational, vivid English why human brains fall for it.
-4. Payoff + Loop (32-45s): Give ONE dead-simple 5-second rule to beat it, then end with a crisp punchline that loops naturally back to the opening hook.
-5. Total length: 105 to 130 spoken words ONLY (pure narration text ready for TTS — no brackets/emojis/markdown).
+MANDATORY VIRAL STRUCTURE:
+1. SHOCKING 2-SECOND HOOK (0-3s): Open with something genuinely shocking, surprising, or jaw-dropping so the viewer thinks "WAIT, WHAT?!" and CANNOT scroll away. Never say "Hey guys" or "In this video".
+2. THE TWIST & NUMBERS (3-22s): Unpack the hidden trick, real-world story, or psychological trap with concrete US dollar numbers and vivid storytelling.
+3. THE POWER TAKEAWAY (22-35s): Give ONE crisp, unforgettable rule to outsmart it.
+4. SPOKEN COMMENT-BAIT QUESTION + SUBSCRIBE CTA (last 6-8 seconds — MUST BE SPOKEN IN THE SCRIPT):
+   End the spoken script naturally with a quick, punchy question that makes viewers comment (e.g., "Have you ever fallen for this? Comment YES or NO below — and hit subscribe so you never get tricked again!").
+5. Total length: 115 to 140 spoken words ONLY (pure narration text ready for TTS — no brackets, no emojis, no markdown).
 6. SEO & Hashtags:
-   - "description": 2 punchy sentences summarizing the Short + a Yes/No debate question for comments + 12 to 15 highly relevant topic-specific & niche hashtags at the end.
+   - "description": 2 punchy sentences + the comment question + 12 to 15 highly relevant topic-specific & niche hashtags.
    - "tags": list of 12 to 15 high-search YouTube keyword tags (no # symbol).
 7. Provide EXACTLY 10 scenes matching the story beats (never repeat the same "visual" twice in a row). Each scene has:
    - "visual": one of {", ".join(VALID_VISUALS)}
@@ -161,7 +162,7 @@ Return ONLY valid JSON with keys:
         response = client.models.generate_content(
             model=config.get("gemini_model", "gemini-2.5-flash"),
             contents=prompt,
-            config=types.GenerateContentConfig(response_mime_type="application/json", temperature=0.85),
+            config=types.GenerateContentConfig(response_mime_type="application/json", temperature=0.9),
         )
         raw_text = _extract_json_text(response.text or "")
 
