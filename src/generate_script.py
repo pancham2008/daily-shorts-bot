@@ -1,4 +1,4 @@
-"""Generate a self-improving USA 2D Cinema Short script using live channel analytics + rich topic hashtags."""
+"""Generate a self-improving, trend-aware USA 2D Cinema Short script with rich topic hashtags."""
 
 import json
 import os
@@ -72,7 +72,7 @@ def _call_groq(api_key: str, prompt: str) -> str:
             headers={
                 "Authorization": f"Bearer {api_key}",
                 "Content-Type": "application/json",
-                "User-Agent": "daily-shorts-bot/5.0",
+                "User-Agent": "daily-shorts-bot/5.1",
             },
             method="POST",
         )
@@ -103,7 +103,10 @@ def _parse_items(raw_items: Any) -> list[list[str]]:
 
 
 def generate_short_script(
-    config: dict[str, Any], used_topics: list[str], analytics_feedback: str = ""
+    config: dict[str, Any],
+    used_topics: list[str],
+    analytics_feedback: str = "",
+    trending_context: str = "",
 ) -> dict[str, Any]:
     api_key = os.environ.get("GEMINI_API_KEY", "").strip()
     if not api_key:
@@ -122,6 +125,8 @@ Niche & Style:
 
 Language: {language}
 
+{trending_context}
+
 {analytics_feedback}
 
 Previously used topics (DO NOT repeat):
@@ -129,12 +134,12 @@ Previously used topics (DO NOT repeat):
 
 USA High-Retention Script Formula:
 1. Hook (0-3s): Open mid-story with a shocking relatable US dollar moment that stops scrolling instantly. Never say "Hey guys".
-2. Twist (3-15s): Reveal the hidden corporate design or psychological trick with concrete numbers.
+2. Twist (3-15s): Reveal the hidden corporate design, recent price hike, or psychological trick with concrete numbers.
 3. Mechanism (15-32s): Explain in conversational, vivid English why human brains fall for it.
-4. Payoff (32-45s): Give ONE dead-simple 5-second rule to beat it + a comment-bait closing question (e.g., "Have you ever fallen for this?").
+4. Payoff + Loop (32-45s): Give ONE dead-simple 5-second rule to beat it, then end with a crisp punchline that loops naturally back to the opening hook.
 5. Total length: 105 to 130 spoken words ONLY (pure narration text ready for TTS — no brackets/emojis/markdown).
 6. SEO & Hashtags:
-   - "description": 2 punchy sentences summarizing the Short + a comment question + 12 to 15 highly relevant topic-specific & niche hashtags at the end (e.g. #Shorts #YouTubeShorts #MoneyPsychology + 10 exact topic hashtags).
+   - "description": 2 punchy sentences summarizing the Short + a Yes/No debate question for comments + 12 to 15 highly relevant topic-specific & niche hashtags at the end.
    - "tags": list of 12 to 15 high-search YouTube keyword tags (no # symbol).
 7. Provide EXACTLY 10 scenes matching the story beats (never repeat the same "visual" twice in a row). Each scene has:
    - "visual": one of {", ".join(VALID_VISUALS)}
@@ -165,15 +170,13 @@ Return ONLY valid JSON with keys:
         if key not in data or not data[key]:
             raise ValueError(f"LLM response missing required field: {key}")
 
-    # Guarantee rich topic-relevant hashtags in description (at least 10-15)
     desc = str(data["description"]).strip()
     existing_hashes = set(w.lower() for w in desc.split() if w.startswith("#"))
     extra_tags = [f"#{str(t).replace(' ', '').lstrip('#')}" for t in data.get("tags", [])]
     fallback_hashes = ["#Shorts", "#YouTubeShorts", "#MoneyPsychology", "#PricingTraps", "#SmartMoney", "#2DAnimation"]
     to_add = [h for h in (extra_tags + fallback_hashes) if h.lower() not in existing_hashes]
     if len(existing_hashes) < 12 and to_add:
-        needed = 14 - len(existing_hashes)
-        desc = f"{desc}\n\n{' '.join(to_add[:needed])}"
+        desc = f"{desc}\n\n{' '.join(to_add[: 14 - len(existing_hashes)])}"
     data["description"] = desc
 
     raw_scenes = data.get("scenes") or []
