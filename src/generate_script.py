@@ -1,4 +1,4 @@
-"""Generate a USA-audience story-first 2D Paper-Cutout Cinema Short script & 10-beat storyboard."""
+"""Generate a self-improving USA 2D Cinema Short script using live channel analytics + rich topic hashtags."""
 
 import json
 import os
@@ -58,12 +58,12 @@ def _call_groq(api_key: str, prompt: str) -> str:
                 "messages": [
                     {
                         "role": "system",
-                        "content": "You are a top USA YouTube Shorts storyteller. Return ONLY one valid JSON object.",
+                        "content": "You are a data-driven USA YouTube Shorts strategist & scriptwriter. Return ONLY one valid JSON object.",
                     },
                     {"role": "user", "content": prompt},
                 ],
                 "temperature": 0.85,
-                "max_tokens": 2200,
+                "max_tokens": 2300,
             }
         ).encode("utf-8")
         req = urllib.request.Request(
@@ -72,7 +72,7 @@ def _call_groq(api_key: str, prompt: str) -> str:
             headers={
                 "Authorization": f"Bearer {api_key}",
                 "Content-Type": "application/json",
-                "User-Agent": "daily-shorts-bot/4.0",
+                "User-Agent": "daily-shorts-bot/5.0",
             },
             method="POST",
         )
@@ -102,7 +102,9 @@ def _parse_items(raw_items: Any) -> list[list[str]]:
     return parsed
 
 
-def generate_short_script(config: dict[str, Any], used_topics: list[str]) -> dict[str, Any]:
+def generate_short_script(
+    config: dict[str, Any], used_topics: list[str], analytics_feedback: str = ""
+) -> dict[str, Any]:
     api_key = os.environ.get("GEMINI_API_KEY", "").strip()
     if not api_key:
         raise RuntimeError("API key secret (GEMINI_API_KEY) is missing.")
@@ -111,7 +113,7 @@ def generate_short_script(config: dict[str, Any], used_topics: list[str]) -> dic
     preset = config["presets"].get(preset_name, config["presets"]["money_traps"])
     niche_desc = config.get("custom_niche", "").strip() or preset["niche_prompt"]
     language = config.get("language", "English")
-    avoid_block = "\n".join(f"- {t}" for t in used_topics[-60:]) if used_topics else "None yet."
+    avoid_block = "\n".join(f"- {t}" for t in used_topics[-80:]) if used_topics else "None yet."
 
     prompt = f"""Write ONE viral USA-audience 2D animated YouTube Short script and 10-scene cinematic storyboard.
 
@@ -120,18 +122,23 @@ Niche & Style:
 
 Language: {language}
 
+{analytics_feedback}
+
 Previously used topics (DO NOT repeat):
 {avoid_block}
 
 USA High-Retention Script Formula:
-1. Hook (0-3s): Open mid-story with a shocking relatable US dollar moment (e.g., "You just tipped 25% on a $6 coffee you picked up yourself..."). Never say "Hey guys" or sound like a textbook.
-2. Twist (3-15s): Reveal the hidden corporate design or psychological trick behind it using concrete numbers.
-3. Mechanism (15-32s): Explain in conversational, vivid English why our brains fall for it every single time.
-4. Payoff (32-45s): Give ONE dead-simple 5-second rule to beat it forever + punchy final line that loops back mentally.
-5. Total length: 105 to 130 spoken words ONLY (tight, zero filler, pure narration text ready for TTS — no brackets/emojis/markdown).
-6. Provide EXACTLY 10 scenes matching the story beats (never repeat the same "visual" back-to-back). Each scene has:
+1. Hook (0-3s): Open mid-story with a shocking relatable US dollar moment that stops scrolling instantly. Never say "Hey guys".
+2. Twist (3-15s): Reveal the hidden corporate design or psychological trick with concrete numbers.
+3. Mechanism (15-32s): Explain in conversational, vivid English why human brains fall for it.
+4. Payoff (32-45s): Give ONE dead-simple 5-second rule to beat it + a comment-bait closing question (e.g., "Have you ever fallen for this?").
+5. Total length: 105 to 130 spoken words ONLY (pure narration text ready for TTS — no brackets/emojis/markdown).
+6. SEO & Hashtags:
+   - "description": 2 punchy sentences summarizing the Short + a comment question + 12 to 15 highly relevant topic-specific & niche hashtags at the end (e.g. #Shorts #YouTubeShorts #MoneyPsychology + 10 exact topic hashtags).
+   - "tags": list of 12 to 15 high-search YouTube keyword tags (no # symbol).
+7. Provide EXACTLY 10 scenes matching the story beats (never repeat the same "visual" twice in a row). Each scene has:
    - "visual": one of {", ".join(VALID_VISUALS)}
-   - "env": one of {", ".join(VALID_ENVS)} (setting that matches the story: apartment, store, or city_night)
+   - "env": one of {", ".join(VALID_ENVS)}
    - "camera": one of {", ".join(VALID_CAMS)}
    - "items": ONLY for "dynamic_bars" or "fee_receipt" — 3 strings like ["LISTED: $19", "FEE: +$11", "TOTAL: $30"] matching THIS exact topic; else [].
 
@@ -157,6 +164,17 @@ Return ONLY valid JSON with keys:
     for key in ["topic", "title", "hook_headline", "script", "description", "tags"]:
         if key not in data or not data[key]:
             raise ValueError(f"LLM response missing required field: {key}")
+
+    # Guarantee rich topic-relevant hashtags in description (at least 10-15)
+    desc = str(data["description"]).strip()
+    existing_hashes = set(w.lower() for w in desc.split() if w.startswith("#"))
+    extra_tags = [f"#{str(t).replace(' ', '').lstrip('#')}" for t in data.get("tags", [])]
+    fallback_hashes = ["#Shorts", "#YouTubeShorts", "#MoneyPsychology", "#PricingTraps", "#SmartMoney", "#2DAnimation"]
+    to_add = [h for h in (extra_tags + fallback_hashes) if h.lower() not in existing_hashes]
+    if len(existing_hashes) < 12 and to_add:
+        needed = 14 - len(existing_hashes)
+        desc = f"{desc}\n\n{' '.join(to_add[:needed])}"
+    data["description"] = desc
 
     raw_scenes = data.get("scenes") or []
     cleaned: list[dict[str, Any]] = []
