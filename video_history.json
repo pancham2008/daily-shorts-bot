@@ -7,13 +7,13 @@
       "title": "The $200 Doorbell That Costs $1,200 #Shorts",
       "hook_style": "dollar_shock",
       "is_part2": false,
-      "part2_created": false,
+      "part2_created": true,
       "uploaded_at": "2026-11-22T19:25:42.753855+00:00",
-      "views": 828,
+      "views": 861,
       "likes": 20,
       "comments": 0,
-      "score": 1128,
-      "last_checked": "2026-11-23T04:27:54.412830+00:00"
+      "score": 1161,
+      "last_checked": "2026-11-23T04:59:18.327818+00:00"
     },
     {
       "video_id": "w8Fy_aJVEts",
@@ -29,7 +29,7 @@
       "likes": 0,
       "comments": 0,
       "score": 2,
-      "last_checked": "2026-11-23T04:27:54.412830+00:00"
+      "last_checked": "2026-11-23T04:59:18.327818+00:00"
     },
     {
       "video_id": "rMn0zVW8slM",
@@ -41,6 +41,22 @@
       "is_part2": false,
       "part2_created": false,
       "uploaded_at": "2026-11-23T04:36:41.070970+00:00",
+      "views": 23,
+      "likes": 0,
+      "comments": 0,
+      "score": 23,
+      "last_checked": "2026-11-23T04:59:18.327818+00:00"
+    },
+    {
+      "video_id": "DADvXWhIpdc",
+      "url": "https://www.youtube.com/shorts/DADvXWhIpdc",
+      "topic": "Airline Baggage Fee Illusion",
+      "title": "The $200 Carry-On Lie #Shorts",
+      "video_type": "travel_airline_scam",
+      "hook_style": "urgent_warning",
+      "is_part2": true,
+      "part2_created": false,
+      "uploaded_at": "2026-11-23T05:22:06.480078+00:00",
       "views": 0,
       "likes": 0,
       "comments": 0,

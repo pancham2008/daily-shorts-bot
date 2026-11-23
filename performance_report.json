@@ -1,21 +1,28 @@
 {
-  "updated_at": "2026-11-23T04:27:54.412830+00:00",
-  "total_videos": 2,
-  "total_views": 830,
+  "updated_at": "2026-11-23T04:59:18.327818+00:00",
+  "total_videos": 3,
+  "total_views": 886,
   "total_likes": 20,
   "total_comments": 0,
-  "best_video_type": "retail_pricing_trap",
-  "today_video_type": "tech_app_dark_pattern",
+  "best_video_type": "tech_app_dark_pattern",
+  "today_video_type": "travel_airline_scam",
   "best_hook_style": "dollar_shock",
-  "today_hook_style": "brand_expose",
+  "today_hook_style": "urgent_warning",
   "latest_ai_critique": "Initial baseline strategy.",
   "next_experiment": "Test a jaw-dropping everyday hidden fee receipt breakdown.",
   "top_performing": [
     {
       "topic": "Video Doorbell Subscription Trap",
       "video_type": "",
-      "views": 828,
+      "views": 861,
       "likes": 20,
+      "comments": 0
+    },
+    {
+      "topic": "Cybercab Hidden Maintenance Fee Trap",
+      "video_type": "tech_app_dark_pattern",
+      "views": 23,
+      "likes": 0,
       "comments": 0
     },
     {
