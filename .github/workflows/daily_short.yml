@@ -1,51 +1,74 @@
-name: Daily Zero-Cost 3D YouTube Short
+name: Daily Zero-Cost 3D YouTube Short (v2)
 
 on:
   schedule:
+    # Runs every day at 00:30 UTC (6:00 AM IST)
     - cron: "30 0 * * *"
   workflow_dispatch:
     inputs:
       dry_run:
-        description: "Dry run only (skip YouTube upload)"
+        description: "Dry run only (render video without uploading to YouTube)"
         required: false
         default: "false"
+        type: choice
+        options:
+          - "false"
+          - "true"
+      unlisted_wait_minutes:
+        description: "Minutes to hold in Unlisted before Public (default 12)"
+        required: false
+        default: "12"
+        type: string
 
 permissions:
   contents: write
 
+concurrency:
+  group: daily-shorts-bot-prod
+  cancel-in-progress: false
+
 jobs:
   generate-and-upload:
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Set up Python 3.11
+      - name: Set up Python 3.11 (with pip cache)
         uses: actions/setup-python@v5
         with:
           python-version: "3.11"
+          cache: "pip"
+          cache-dependency-path: "requirements.txt"
 
-      - name: Set up Node.js 20
+      - name: Set up Node.js 20 (with npm cache)
         uses: actions/setup-node@v4
         with:
           node-version: "20"
+          cache: "npm"
+          cache-dependency-path: "remotion/package.json"
 
       - name: Install FFmpeg & fonts
         run: |
-          sudo apt-get update
-          sudo apt-get install -y ffmpeg fonts-dejavu-core
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg fonts-dejavu-core
 
       - name: Install Python dependencies
         run: |
-          python -m pip install --upgrade pip
-          pip install -r requirements.txt
+          python -m pip install --upgrade pip -q
+          pip install -r requirements.txt -q
 
       - name: Install Remotion + Three.js dependencies
         run: |
           cd remotion
-          npm install
+          npm install --no-audit --no-fund
 
-      - name: Run Forever Self-Improving AI Manager + 3D Render + Public Upload
+      - name: Run Automated Unit Tests
+        run: |
+          python -m unittest discover -s tests -v
+
+      - name: Run PanchamDocs AI Factory + 3D Render + Unlisted(12m)->Public
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           YOUTUBE_CLIENT_ID: ${{ secrets.YOUTUBE_CLIENT_ID }}
@@ -53,6 +76,7 @@ jobs:
           YOUTUBE_REFRESH_TOKEN: ${{ secrets.YOUTUBE_REFRESH_TOKEN }}
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          UNLISTED_WAIT_MINUTES: ${{ github.event.inputs.unlisted_wait_minutes || '12' }}
         run: |
           if [ "${{ github.event.inputs.dry_run }}" = "true" ]; then
             python main.py --dry-run
@@ -60,11 +84,23 @@ jobs:
             python main.py
           fi
 
+      - name: Upload preview & storyboard artifacts (on dry-run or failure)
+        if: always() && (github.event.inputs.dry_run == 'true' || failure())
+        uses: actions/upload-artifact@v4
+        with:
+          name: short-debug-artifacts
+          path: |
+            output/storyboard_*.json
+            output/captions_*.json
+            output/short_*.mp4
+          retention-days: 3
+          if-no-files-found: ignore
+
       - name: Save evolved AI strategy, comments & analytics memory
-        if: github.event.inputs.dry_run != 'true'
+        if: success() && github.event.inputs.dry_run != 'true'
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add used_topics.json video_history.json performance_report.json strategy_memory.json replied_comments.json
-          git diff --staged --quiet || git commit -m "chore: daily 3D short, comment replies & evolved AI strategy"
+          git diff --staged --quiet || git commit -m "chore: daily 3D short, moderated replies & evolved AI strategy"
           git push
