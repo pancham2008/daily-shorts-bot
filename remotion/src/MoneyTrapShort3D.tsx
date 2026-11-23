@@ -16,16 +16,12 @@ export interface CaptionChunk {
   ends_sentence?: boolean;
 }
 
-export interface LivingScene {
+export interface CinemaScene {
   scene_number?: number;
   narration?: string;
   image_prompt?: string;
   imageSrc?: string;
-  bgSrc?: string;
-  fgSrc?: string;
-  has25D?: boolean;
   camera?: string;
-  motion_mode?: string;
   atmosphere?: string;
   is_cta?: boolean;
   startSec?: number;
@@ -37,91 +33,46 @@ export interface ShortProps {
   audioUrl: string;
   hookHeadline: string;
   brandTag: string;
-  scenes: LivingScene[];
+  scenes: CinemaScene[];
   captions: CaptionChunk[];
 }
 
-const LivingAtmosphereOverlay: React.FC<{ atmosphere: string; t: number }> = ({ atmosphere, t }) => {
+const SubtleCinemaAtmosphere: React.FC<{ atmosphere: string; t: number }> = ({ atmosphere, t }) => {
   if (!atmosphere || atmosphere === "none") return null;
-
   return (
-    <svg
-      viewBox="0 0 1080 1920"
-      width={1080}
-      height={1920}
-      style={{ position: "absolute", inset: 0, pointerEvents: "none" }}
-    >
-      {/* Flying Flapping Birds Silhouettes across Upper Sky */}
-      {atmosphere === "birds_sky" ? (
-        <g opacity={0.62}>
-          {[
-            { y: 270, speed: 78, offset: 0, s: 1.0 },
-            { y: 340, speed: 62, offset: 280, s: 0.78 },
-            { y: 230, speed: 92, offset: 590, s: 0.65 },
-            { y: 390, speed: 54, offset: 820, s: 0.85 },
-          ].map((b, i) => {
-            const bx = ((t * b.speed + b.offset) % 1260) - 90;
-            const by = b.y + Math.sin(t * 2.2 + i) * 16;
-            const wing = Math.sin(t * 9.5 + i * 1.7) * 14;
-            return (
-              <path
-                key={i}
-                d={`M -28 ${wing} Q -12 -14 0 0 Q 12 -14 28 ${wing}`}
-                transform={`translate(${bx}, ${by}) scale(${b.s})`}
-                fill="none"
-                stroke="#1c1824"
-                strokeWidth={4.5}
-                strokeLinecap="round"
-              />
-            );
+    <svg viewBox="0 0 1080 1920" width={1080} height={1920} style={{ position: "absolute", inset: 0, pointerEvents: "none" }}>
+      {atmosphere === "rain_storm" ? (
+        <g opacity={0.32} stroke="#cbd5e1" strokeWidth={2.5}>
+          {Array.from({ length: 24 }, (_, i) => {
+            const rx = (i * 51 + t * 140) % 1120 - 20;
+            const ry = (i * 97 + t * 920) % 1980 - 60;
+            return <line key={i} x1={rx} y1={ry} x2={rx - 14} y2={ry + 65} />;
           })}
         </g>
       ) : null}
 
-      {/* Soft Drifting Forest / Night Mist */}
-      {atmosphere === "mist_forest" ? (
-        <g opacity={0.26}>
+      {atmosphere === "mist_fog" ? (
+        <g opacity={0.18}>
           {[0, 1, 2].map((i) => {
-            const mx = ((t * (28 + i * 12) + i * 380) % 1500) - 240;
-            return (
-              <ellipse
-                key={i}
-                cx={mx}
-                cy={1240 + i * 150}
-                rx={420}
-                ry={85}
-                fill="#e2e8f0"
-              />
-            );
+            const mx = ((t * (24 + i * 10) + i * 390) % 1540) - 260;
+            return <ellipse key={i} cx={mx} cy={1360 + i * 130} rx={440} ry={78} fill="#e2e8f0" />;
           })}
         </g>
       ) : null}
 
-      {/* Warm Breathing Sun Rays */}
       {atmosphere === "sun_rays" ? (
-        <g opacity={0.14 + Math.sin(t * 1.4) * 0.05}>
+        <g opacity={0.11 + Math.sin(t * 1.4) * 0.04}>
           <polygon points="120,0 380,0 780,1920 420,1920" fill="#fde68a" />
           <polygon points="560,0 760,0 1080,1920 820,1920" fill="#fde68a" />
         </g>
       ) : null}
 
-      {/* Gently Floating Golden Dust Motes Indoors */}
       {atmosphere === "dust_indoors" ? (
         <g>
           {Array.from({ length: 14 }, (_, i) => {
-            const dx = (i * 83 + Math.sin(t * 0.9 + i) * 32) % 1080;
-            const dy = 1850 - ((t * (22 + (i % 4) * 8) + i * 140) % 1850);
-            const r = 3 + (i % 4) * 1.8;
-            return (
-              <circle
-                key={i}
-                cx={dx}
-                cy={dy}
-                r={r}
-                fill="#fef08a"
-                opacity={0.28 + Math.sin(t * 2.5 + i) * 0.18}
-              />
-            );
+            const dx = (i * 83 + Math.sin(t * 0.8 + i) * 28) % 1080;
+            const dy = 1850 - ((t * (20 + (i % 4) * 7) + i * 140) % 1850);
+            return <circle key={i} cx={dx} cy={dy} r={2.8 + (i % 3) * 1.5} fill="#fef08a" opacity={0.26 + Math.sin(t * 2.2 + i) * 0.14} />;
           })}
         </g>
       ) : null}
@@ -129,94 +80,53 @@ const LivingAtmosphereOverlay: React.FC<{ atmosphere: string; t: number }> = ({ 
   );
 };
 
-const LivingPhotoSceneLayer: React.FC<{ scene: LivingScene; durationFrames: number }> = ({
-  scene,
-  durationFrames,
-}) => {
+const CinemaShotLayer: React.FC<{ scene: CinemaScene; durationFrames: number }> = ({ scene, durationFrames }) => {
   const localFrame = useCurrentFrame();
   const { fps } = useVideoConfig();
   const t = localFrame / fps;
   const dur = Math.max(1, durationFrames);
-  const fade = interpolate(localFrame, [0, 8], [0.25, 1], { extrapolateRight: "clamp" });
-
-  const mode = scene.motion_mode || "character_breathe";
   const cam = scene.camera || "zoom_in";
-  const atm = scene.atmosphere || "dust_indoors";
-  const use25D = Boolean(scene.has25D && scene.bgSrc && scene.fgSrc);
 
-  // Independent Background vs Character Motion!
-  const bgScale =
-    mode === "bg_parallax"
-      ? interpolate(localFrame, [0, dur], [1.08, 1.18], { extrapolateRight: "clamp" })
-      : interpolate(localFrame, [0, dur], [1.04, 1.07], { extrapolateRight: "clamp" });
-  const bgTx =
-    mode === "bg_parallax"
-      ? interpolate(localFrame, [0, dur], cam === "pan_left" ? [28, -28] : [-28, 28], { extrapolateRight: "clamp" })
-      : interpolate(localFrame, [0, dur], [-6, 6], { extrapolateRight: "clamp" });
+  // Smooth Hollywood Ken Burns push/pull + gentle organic drift (ZERO cutout artifacts!)
+  const scale =
+    cam === "zoom_out"
+      ? interpolate(localFrame, [0, dur], [1.14, 1.02], { extrapolateRight: "clamp" })
+      : interpolate(localFrame, [0, dur], [1.02, 1.14], { extrapolateRight: "clamp" });
 
-  const fgBreatheScale = mode === "character_breathe" ? 1.02 + Math.sin(t * 2.1) * 0.018 : 1.01 + Math.sin(t * 1.5) * 0.008;
-  const fgBobY = mode === "character_breathe" ? Math.sin(t * 2.1) * -9 : Math.sin(t * 1.4) * -3;
-  const fgSwayRot = mode === "character_breathe" ? Math.sin(t * 1.3) * 1.35 : 0;
-  const fgTx = mode === "bg_parallax" ? -bgTx * 0.45 : Math.sin(t * 1.1) * 7;
+  const tx =
+    cam === "pan_right"
+      ? interpolate(localFrame, [0, dur], [-30, 30], { extrapolateRight: "clamp" })
+      : cam === "pan_left"
+        ? interpolate(localFrame, [0, dur], [30, -30], { extrapolateRight: "clamp" })
+        : Math.sin(t * 0.7) * 6;
+
+  const ty = Math.cos(t * 0.6) * 5;
+  const fade = interpolate(localFrame, [0, 9], [0.2, 1], { extrapolateRight: "clamp" });
 
   return (
-    <AbsoluteFill style={{ backgroundColor: "#14111a", overflow: "hidden", opacity: fade }}>
-      {use25D ? (
-        <>
-          {/* Layer 1: Inpainted Background (moves independently!) */}
-          <Img
-            src={staticFile(scene.bgSrc!)}
-            style={{
-              position: "absolute",
-              inset: 0,
-              width: "100%",
-              height: "100%",
-              objectFit: "cover",
-              transform: `scale(${bgScale}) translateX(${bgTx}px)`,
-              filter: "contrast(1.05) saturate(1.06)",
-            }}
-          />
-
-          {/* Layer 2: Living Atmospheric Micro-Details BETWEEN BG & Character! */}
-          <LivingAtmosphereOverlay atmosphere={atm} t={t} />
-
-          {/* Layer 3: Separated Foreground Character (breathes & sways naturally!) */}
-          <Img
-            src={staticFile(scene.fgSrc!)}
-            style={{
-              position: "absolute",
-              inset: 0,
-              width: "100%",
-              height: "100%",
-              objectFit: "cover",
-              transform: `scale(${fgBreatheScale}) translate(${fgTx}px, ${fgBobY}px) rotate(${fgSwayRot}deg)`,
-              filter: "drop-shadow(0 18px 28px rgba(0, 0, 0, 0.52))",
-            }}
-          />
-        </>
-      ) : scene.imageSrc ? (
-        <>
-          <Img
-            src={staticFile(scene.imageSrc)}
-            style={{
-              width: "100%",
-              height: "100%",
-              objectFit: "cover",
-              transform: `scale(${bgScale}) translateX(${bgTx}px)`,
-              filter: "contrast(1.06) saturate(1.08)",
-            }}
-          />
-          <LivingAtmosphereOverlay atmosphere={atm} t={t} />
-        </>
+    <AbsoluteFill style={{ backgroundColor: "#0e0c14", overflow: "hidden", opacity: fade }}>
+      {scene.imageSrc ? (
+        <Img
+          src={staticFile(scene.imageSrc)}
+          style={{
+            width: "100%",
+            height: "100%",
+            objectFit: "cover",
+            transform: `scale(${scale}) translate(${tx}px, ${ty}px)`,
+            filter: "contrast(1.07) saturate(1.06)",
+          }}
+        />
       ) : (
-        <AbsoluteFill style={{ background: "radial-gradient(circle at 50% 45%, #3b2f45 0%, #1d1a24 65%, #0e0c14 100%)" }} />
+        <AbsoluteFill style={{ background: "radial-gradient(circle at 50% 45%, #2d2538 0%, #15121d 70%, #09080e 100%)" }} />
       )}
 
-      {/* Cinematic Warm Vignette */}
+      <SubtleCinemaAtmosphere atmosphere={scene.atmosphere || "dust_indoors"} t={t} />
+
+      {/* Cinema Letterbox Vignette & Caption Scrim */}
       <AbsoluteFill
         style={{
           background:
-            "linear-gradient(180deg, rgba(16,13,22,0.56) 0%, rgba(16,13,22,0.10) 28%, rgba(16,13,22,0.14) 60%, rgba(16,13,22,0.82) 100%)",
+            "linear-gradient(180deg, rgba(10,8,16,0.58) 0%, rgba(10,8,16,0.08) 26%, rgba(10,8,16,0.14) 60%, rgba(10,8,16,0.86) 100%)",
         }}
       />
     </AbsoluteFill>
@@ -234,10 +144,8 @@ export const MoneyTrapShort3D: React.FC<ShortProps> = ({
   const { fps, durationInFrames } = useVideoConfig();
   const t = frame / fps;
 
-  const safeScenes: LivingScene[] =
-    scenes && scenes.length > 0
-      ? scenes
-      : [{ camera: "zoom_in", motion_mode: "character_breathe", atmosphere: "dust_indoors", startSec: 0, endSec: durationInFrames / fps }];
+  const safeScenes: CinemaScene[] =
+    scenes && scenes.length > 0 ? scenes : [{ camera: "zoom_in", atmosphere: "dust_indoors", startSec: 0, endSec: durationInFrames / fps }];
 
   let sceneIdx = safeScenes.findIndex((s, i) => {
     const start = s.startSec ?? (i * (durationInFrames / fps)) / safeScenes.length;
@@ -248,11 +156,10 @@ export const MoneyTrapShort3D: React.FC<ShortProps> = ({
   const cur = safeScenes[sceneIdx];
   const localFrame = Math.max(0, frame - Math.floor((cur.startSec ?? 0) * fps));
   const ctaPop = cur.is_cta ? spring({ frame: localFrame, fps, config: { damping: 12, stiffness: 165 } }) : 0;
-
   const activeCap = captions.find((c) => t >= c.start && t <= c.end + 0.14);
 
   return (
-    <AbsoluteFill style={{ backgroundColor: "#14111a", overflow: "hidden" }}>
+    <AbsoluteFill style={{ backgroundColor: "#0e0c14", overflow: "hidden" }}>
       {audioUrl ? <Audio src={audioUrl.startsWith("http") ? audioUrl : staticFile(audioUrl)} /> : null}
 
       {safeScenes.map((sc, i) => {
@@ -264,16 +171,16 @@ export const MoneyTrapShort3D: React.FC<ShortProps> = ({
         const durF = Math.max(1, endF - startF);
         return (
           <Sequence key={i} from={startF} durationInFrames={durF}>
-            <LivingPhotoSceneLayer scene={sc} durationFrames={durF} />
+            <CinemaShotLayer scene={sc} durationFrames={durF} />
           </Sequence>
         );
       })}
 
-      {t <= 2.3 && hookHeadline ? (
-        <div style={{ position: "absolute", top: 120, left: 64, right: 64, display: "flex", justifyContent: "center" }}>
+      {t <= 2.4 && hookHeadline ? (
+        <div style={{ position: "absolute", top: 125, left: 60, right: 60, display: "flex", justifyContent: "center" }}>
           <div
             style={{
-              backgroundColor: "rgba(22, 18, 30, 0.88)",
+              backgroundColor: "rgba(18, 14, 26, 0.90)",
               color: "#f3d284",
               padding: "16px 30px",
               borderRadius: 14,
@@ -281,9 +188,9 @@ export const MoneyTrapShort3D: React.FC<ShortProps> = ({
               fontWeight: 700,
               fontFamily: "Georgia, 'DejaVu Serif', serif",
               textAlign: "center",
-              letterSpacing: 1.4,
+              letterSpacing: 1.3,
               border: "2.5px solid #d4a44a",
-              boxShadow: "0 12px 32px rgba(0, 0, 0, 0.65)",
+              boxShadow: "0 14px 36px rgba(0, 0, 0, 0.7)",
             }}
           >
             {hookHeadline.toUpperCase()}
@@ -324,7 +231,7 @@ export const MoneyTrapShort3D: React.FC<ShortProps> = ({
             <div style={{ backgroundColor: "#2f6f5e", color: "#faf6ed", padding: "12px 32px", borderRadius: 14, fontSize: 32, fontWeight: 800, border: "3px solid #e8cf95" }}>
               COMMENT YES
             </div>
-            <div style={{ backgroundColor: "rgba(35, 31, 43, 0.92)", color: "#faf6ed", padding: "12px 32px", borderRadius: 14, fontSize: 32, fontWeight: 800, border: "3px solid #e8cf95" }}>
+            <div style={{ backgroundColor: "rgba(24, 20, 32, 0.92)", color: "#faf6ed", padding: "12px 32px", borderRadius: 14, fontSize: 32, fontWeight: 800, border: "3px solid #e8cf95" }}>
               OR NO
             </div>
           </div>
@@ -341,7 +248,7 @@ export const MoneyTrapShort3D: React.FC<ShortProps> = ({
               gap: 18,
               maxWidth: 940,
               fontFamily: "Georgia, 'DejaVu Serif', serif",
-              textShadow: "0 5px 20px rgba(0, 0, 0, 0.96), 0 2px 5px rgba(0, 0, 0, 0.98)",
+              textShadow: "0 5px 22px rgba(0, 0, 0, 0.96), 0 2px 6px rgba(0, 0, 0, 0.98)",
             }}
           >
             {(activeCap.words && activeCap.words.length > 0
