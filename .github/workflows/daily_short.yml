@@ -1,8 +1,8 @@
-name: Daily Zero-Cost 3D YouTube Short (v2)
+name: Daily Zero-Cost Weird Story Short (v11 Living Photo)
 
 on:
   schedule:
-    # Runs every day at 00:30 UTC (6:00 AM IST)
+    # Starts early every day at 22:30 UTC (4:00 AM IST) -> strict managers -> schedules Public for 6:00 AM IST
     - cron: "30 22 * * *"
   workflow_dispatch:
     inputs:
@@ -54,12 +54,18 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y -qq ffmpeg fonts-dejavu-core
 
+      - name: Cache rembg u2netp 2.5D model
+        uses: actions/cache@v4
+        with:
+          path: ~/.u2net
+          key: rembg-u2netp-v1
+
       - name: Install Python dependencies
         run: |
           python -m pip install --upgrade pip -q
           pip install -r requirements.txt -q
 
-      - name: Install Remotion + Three.js dependencies
+      - name: Install Remotion dependencies
         run: |
           cd remotion
           npm install --no-audit --no-fund
@@ -68,7 +74,7 @@ jobs:
         run: |
           python -m unittest discover -s tests -v
 
-      - name: Run PanchamDocs AI Factory + 3D Render + Unlisted(12m)->Public
+      - name: Run PanchamDocs 2.5D Living-Photo Factory + 10-Manager Board
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
@@ -104,5 +110,5 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add used_topics.json video_history.json performance_report.json strategy_memory.json replied_comments.json
-          git diff --staged --quiet || git commit -m "chore: daily 3D short, moderated replies & evolved AI strategy"
+          git diff --staged --quiet || git commit -m "chore: daily 2.5D living-photo short & evolved AI strategy"
           git push
