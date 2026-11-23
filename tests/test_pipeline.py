@@ -90,5 +90,59 @@ class TestRealFootageAndQualityManager(unittest.TestCase):
             self.assertEqual(safe_read_json(p, {"a": 0})["a"], 1)
 
 
+
+class TestChannelCEOAgent(unittest.TestCase):
+    def test_ceo_lifecycle_protects_new_and_unmeasured_videos_and_handles_flops(self):
+        from datetime import datetime, timedelta, timezone
+        from unittest.mock import MagicMock
+        from src.channel_ceo_agent import evaluate_video_lifecycle, run_ceo_channel_audit
+
+        now = datetime(2026, 11, 23, 12, 0, tzinfo=timezone.utc)
+        # 1. Fresh 12-hour video -> KEEP
+        act, _ = evaluate_video_lifecycle(
+            {"uploaded_at": (now - timedelta(hours=12)).isoformat(), "views": 0, "metrics_status": "api_ok"}, now
+        )
+        self.assertEqual(act, "KEEP")
+
+        # 2. Unavailable metrics -> NEVER delete/private
+        act, _ = evaluate_video_lifecycle(
+            {"uploaded_at": (now - timedelta(days=20)).isoformat(), "views": 0, "metrics_status": "unavailable"}, now
+        )
+        self.assertEqual(act, "KEEP")
+
+        # 3. 8-day-old low-view video -> RESCUE_RETITLE
+        act, _ = evaluate_video_lifecycle(
+            {"uploaded_at": (now - timedelta(days=8)).isoformat(), "views": 25, "likes": 0, "comments": 0, "metrics_status": "api_ok"}, now
+        )
+        self.assertEqual(act, "RESCUE_RETITLE")
+
+        # 4. 16-day-old rescued flop -> PRIVATE_FLOP (default safe) or DELETE_FLOP
+        flop_v = {
+            "video_id": "flop123",
+            "title": "Old Title",
+            "topic": "Old Topic",
+            "uploaded_at": (now - timedelta(days=16)).isoformat(),
+            "rescued_at": (now - timedelta(days=9)).isoformat(),
+            "views": 30,
+            "likes": 0,
+            "comments": 0,
+            "metrics_status": "api_ok",
+        }
+        act_priv, _ = evaluate_video_lifecycle(flop_v, now, flop_action="private")
+        self.assertEqual(act_priv, "PRIVATE_FLOP")
+        act_del, _ = evaluate_video_lifecycle(flop_v, now, flop_action="delete")
+        self.assertEqual(act_del, "DELETE_FLOP")
+
+        # 5. Live mock audit moves flop123 to private & writes ceo_decisions.json
+        mock_yt = MagicMock()
+        with tempfile.TemporaryDirectory() as td:
+            dec_path = Path(td) / "ceo_decisions.json"
+            res = run_ceo_channel_audit([flop_v], dec_path, {"enabled": True, "flop_action": "private"}, dry_run=False, youtube_client=mock_yt)
+            self.assertEqual(len(res["actions"]), 1)
+            self.assertEqual(res["actions"][0]["action"], "PRIVATED_FLOP")
+            self.assertEqual(flop_v["ceo_status"], "privated")
+            self.assertTrue(dec_path.exists())
+
+
 if __name__ == "__main__":
     unittest.main()
