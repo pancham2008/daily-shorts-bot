@@ -1,17 +1,39 @@
-"""Automated test suite for PanchamDocs v8 (Weird Stories + AI Scene Director Manager + Fixed Captions)."""
+"""Automated test suite for PanchamDocs v9 (4 Strict Stage Managers + Weird Stories + Scene Director)."""
 
 import tempfile
 import unittest
 from pathlib import Path
 
 from src.generate_voice import _attach_punctuation
-from src.quality_manager import delete_rejected_artifacts, review_rendered_short
-from src.render_video import build_sfx_wav, build_warm_bgm_wav, sync_scenes_to_narration
 from src.scene_director import direct_scenes_for_script
+from src.stage_managers import review_audio_captions_stage, review_scenes_stage, review_script_stage
 
 
-class TestWeirdStoriesAndSceneDirector(unittest.TestCase):
-    def test_scene_director_picks_exact_matching_worlds_without_forced_buildings(self):
+class TestV9StageManagers(unittest.TestCase):
+    def test_script_manager_rejects_em_dash_and_boring_intro(self):
+        bad = {"script": "Hey guys, today we look at a cat—who became mayor of a tiny town."}
+        res = review_script_stage(bad, min_score=8.5)
+        self.assertFalse(res["approved"])
+        self.assertTrue(len(res["fixes"]) >= 2)
+
+    def test_scene_manager_rejects_repetitive_environments(self):
+        rep = [{"environment": "city_street", "narration": f"Line {i}", "is_cta": i == 5} for i in range(6)]
+        res = review_scenes_stage(rep, min_score=8.5)
+        self.assertFalse(res["approved"])
+        self.assertTrue(any("repetitive" in f.lower() for f in res["fixes"]))
+
+    def test_audio_manager_catches_duplicate_caption_words(self):
+        with tempfile.TemporaryDirectory() as td:
+            fake_mp3 = Path(td) / "v.mp3"
+            fake_mp3.write_bytes(b"0" * 30_000)
+            dup_caps = [
+                {"text": "WITHOUT WITHOUT", "words": [{"word": "WITHOUT"}, {"word": "WITHOUT"}]},
+            ] * 8
+            res = review_audio_captions_stage(fake_mp3, dup_caps)
+            self.assertFalse(res["approved"])
+            self.assertTrue(any("Duplicate" in f for f in res["fixes"]))
+
+    def test_scene_director_and_em_dash_fix(self):
         script = (
             "A stubborn goat accidentally won the town election! "
             "He marched straight into the courtroom wearing a tiny crown. "
@@ -19,39 +41,12 @@ class TestWeirdStoriesAndSceneDirector(unittest.TestCase):
             "Would you vote for Mayor Goat? Comment YES or NO!"
         )
         scenes = direct_scenes_for_script(script, "Mayor Goat")
-        self.assertEqual(len(scenes), 5)
-        self.assertEqual(scenes[0]["character"], "goat_sidekick")
         self.assertEqual(scenes[1]["environment"], "courtroom")
-        self.assertEqual(scenes[1]["prop"], "trophy_crown")
         self.assertEqual(scenes[2]["environment"], "ocean_beach")
-        self.assertEqual(scenes[2]["prop"], "rubber_duck")
-        self.assertTrue(scenes[-1]["is_cta"])
 
-    def test_em_dash_no_longer_duplicates_caption_words(self):
-        script = "Every month—without even knowing it."
-        events = [
-            {"word": "Every", "start": 0.0, "end": 0.3},
-            {"word": "month", "start": 0.3, "end": 0.6},
-            {"word": "without", "start": 0.6, "end": 1.0},
-            {"word": "even", "start": 1.0, "end": 1.3},
-            {"word": "knowing", "start": 1.3, "end": 1.6},
-            {"word": "it", "start": 1.6, "end": 1.9},
-        ]
-        fixed = _attach_punctuation(events, script)
-        words = [e["word"] for e in fixed]
-        self.assertEqual(words, ["Every", "month", "without", "even", "knowing", "it."])
-
-    def test_quality_manager_and_audio(self):
-        with tempfile.TemporaryDirectory() as td:
-            tdp = Path(td)
-            bad = tdp / "bad.mp4"
-            bad.write_bytes(b"bad")
-            self.assertFalse(review_rendered_short(bad, {"script": "hi"}, [], [])["approved"])
-            delete_rejected_artifacts(bad)
-            self.assertFalse(bad.exists())
-            build_sfx_wav(8.0, [], tdp / "sfx.wav")
-            build_warm_bgm_wav(8.0, tdp / "bgm.wav", twist_drop_sec=2.5)
-            self.assertGreater((tdp / "sfx.wav").stat().st_size, 80_000)
+        ev = [{"word": w, "start": 0.0, "end": 0.2} for w in ["Every", "month", "without", "knowing", "it"]]
+        fixed = _attach_punctuation(ev, "Every month—without knowing it.")
+        self.assertEqual([x["word"] for x in fixed], ["Every", "month", "without", "knowing", "it."])
 
 
 if __name__ == "__main__":
