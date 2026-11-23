@@ -164,6 +164,7 @@ def main() -> None:
                 output_mp4=video_path,
                 badge_text=preset["badge"],
                 hook_headline=meta["hook_headline"],
+                location_stamp=meta.get("location_stamp", ""),
                 brand_tag=video_cfg.get("brand_tag", "@PanchamDocs"),
                 scenes=meta.get("scenes", []),
                 bgm_volume=float(video_cfg.get("bgm_volume", 0.16)),
