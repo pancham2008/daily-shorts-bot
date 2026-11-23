@@ -1,4 +1,4 @@
-"""AI Scene Director Manager: converts every sentence of a script into a rich, hyper-accurate FLUX visual prompt + camera motion."""
+"""Continuity-Locked AI Film Art Director: maintains consistent protagonist/world across every sentence and writes crisp, literal 8-step FLUX cinema prompts."""
 
 from __future__ import annotations
 
@@ -13,8 +13,7 @@ from src.utils import get_logger, retry_with_backoff
 logger = get_logger("scene_director")
 
 VALID_CAMS = ["zoom_in", "zoom_out", "pan_right", "pan_left"]
-VALID_MOTIONS = ["character_breathe", "bg_parallax"]
-VALID_ATMOSPHERES = ["birds_sky", "mist_forest", "dust_indoors", "sun_rays", "none"]
+VALID_ATMOSPHERES = ["rain_storm", "mist_fog", "dust_indoors", "sun_rays", "none"]
 
 
 def _split_into_sentences(script_text: str) -> list[str]:
@@ -25,7 +24,7 @@ def _split_into_sentences(script_text: str) -> list[str]:
             merged[-1] = f"{merged[-1]} {p}"
         else:
             merged.append(p)
-    return merged[:14] if merged else [script_text.strip()]
+    return merged[:15] if merged else [script_text.strip()]
 
 
 def _extract_json(raw: str) -> Any:
@@ -44,8 +43,13 @@ def _extract_json(raw: str) -> Any:
     return json.loads(re.sub(r",\s*([}\]])", r"\1", txt[s_i : e_i + 1]), strict=False)
 
 
+def _sanitize_no_text(prompt: str) -> str:
+    """Strip phrases that cause FLUX to render garbled text inside images."""
+    cleaned = re.sub(r"\b(sign\s+reading|banner\s+saying|text\s+saying|words\s+on|labeled)\b[^,.]*", "", prompt, flags=re.IGNORECASE)
+    return re.sub(r"\s{2,}", " ", cleaned).strip()
+
+
 def direct_scenes_for_script(script_text: str, topic: str) -> list[dict[str, Any]]:
-    """Analyze every sentence and craft a vivid, literal, ultra-detailed visual prompt for FLUX.1-schnell."""
     sentences = _split_into_sentences(script_text)
     api_key = os.environ.get("GEMINI_API_KEY", "").strip()
 
@@ -54,48 +58,49 @@ def direct_scenes_for_script(script_text: str, topic: str) -> list[dict[str, Any
             {
                 "scene_number": i + 1,
                 "narration": sent,
-                "image_prompt": f"Detailed natural cinematic scene illustrating: {sent}",
+                "image_prompt": f"Cinematic 35mm documentary film still vividly depicting {sent}, natural realistic faces, dramatic lighting, vertical 9:16 composition",
                 "camera": VALID_CAMS[i % len(VALID_CAMS)],
-                "motion_mode": VALID_MOTIONS[i % len(VALID_MOTIONS)],
-                "atmosphere": "birds_sky" if i % 2 == 0 else "dust_indoors",
+                "atmosphere": "dust_indoors" if i % 2 == 0 else "mist_fog",
                 "is_cta": i == len(sentences) - 1,
             }
             for i, sent in enumerate(sentences)
         ]
 
     numbered = "\n".join(f"{i+1}. {s}" for i, s in enumerate(sentences))
-    prompt = f"""You are an Elite Film Art Director writing image prompts for FLUX.1-schnell.
-Read EVERY sentence of this funny/weird story and write a hyper-specific, natural, richly detailed 25-35 word visual prompt that LITERALLY depicts what is happening in that exact sentence.
+    prompt = f"""You are a Hollywood Cinematographer & Art Director creating a storyboard for FLUX.1-schnell (8-step ultra-detailed realistic documentary film stills).
 
 TOPIC: {topic}
 SENTENCES:
 {numbered}
 
-STRICT VISUAL RULES:
-- Literally show the exact animal, human, object, facial expression, and real environment mentioned in each sentence (e.g., if a squirrel signs a real estate deed, show a detailed furry squirrel holding an ink pen on a wooden desk in a warm Tennessee office with a shocked notary watching).
-- NEVER put text, words, letters, or signs inside the image prompt.
-- Vary camera angles (close-up, wide establishing shot, over-the-shoulder, low angle) so every scene feels like a real movie.
-- "camera": one of zoom_in, zoom_out, pan_right, pan_left.
-- "motion_mode": "character_breathe" (background calm, character gently moves) or "bg_parallax" (character anchored, background drifts).
-- "atmosphere": one of birds_sky (outdoors/sky), mist_forest (woods/beach/night), dust_indoors (room/office/shop), sun_rays (dramatic daylight), none.
+STRICT RULES:
+1. First define ONE "visual_anchor" (10-15 words describing the main protagonist's age/clothes and the story's era/color tone) so the entire video looks like ONE cohesive Netflix movie!
+2. For EVERY sentence 1..{len(sentences)}, write a concrete, hyper-detailed 28-40 word "image_prompt" that LITERALLY shows what is happening in THAT exact sentence (specific objects, exact camera angle like close-up/wide-shot/low-angle, realistic human emotion, authentic environment).
+3. NEVER put text, signs, letters, labels, or captions inside "image_prompt".
+4. "camera": one of zoom_in, zoom_out, pan_right, pan_left.
+5. "atmosphere": one of rain_storm, mist_fog, dust_indoors, sun_rays, none (match the scene's actual environment!).
 
 Return ONLY valid JSON:
-{{"scenes": [{{"index": 1, "image_prompt": "...", "camera": "zoom_in", "motion_mode": "character_breathe", "atmosphere": "dust_indoors"}}, ...]}}
-Include EXACTLY {len(sentences)} items.
+{{
+  "visual_anchor": "...",
+  "scenes": [{{"index": 1, "image_prompt": "...", "camera": "zoom_in", "atmosphere": "mist_fog"}}, ...]
+}}
+Include EXACTLY {len(sentences)} scene items.
 """
 
     directed: list[dict[str, Any]] | None = None
+    visual_anchor = ""
     for model in ("openai/gpt-oss-120b", "openai/gpt-oss-20b", "llama-3.1-8b-instant"):
-        def _req() -> list[dict[str, Any]]:
+        def _req() -> dict[str, Any]:
             payload = json.dumps(
                 {
                     "model": model,
                     "messages": [
-                        {"role": "system", "content": "Return ONLY valid JSON."},
+                        {"role": "system", "content": "Return ONLY strictly valid JSON."},
                         {"role": "user", "content": prompt},
                     ],
-                    "temperature": 0.5,
-                    "max_tokens": 3200,
+                    "temperature": 0.45,
+                    "max_tokens": 3600,
                 }
             ).encode("utf-8")
             req = urllib.request.Request(
@@ -104,42 +109,40 @@ Include EXACTLY {len(sentences)} items.
                 headers={
                     "Authorization": f"Bearer {api_key}",
                     "Content-Type": "application/json",
-                    "User-Agent": "daily-shorts-bot/10.0",
+                    "User-Agent": "daily-shorts-bot/12.0",
                 },
                 method="POST",
             )
-            with urllib.request.urlopen(req, timeout=45) as resp:
+            with urllib.request.urlopen(req, timeout=55) as resp:
                 raw = json.loads(resp.read().decode("utf-8"))["choices"][0]["message"]["content"]
                 parsed = _extract_json(raw)
-                items = parsed.get("scenes") if isinstance(parsed, dict) else parsed
-                if not isinstance(items, list) or not items:
+                if not isinstance(parsed, dict) or not parsed.get("scenes"):
                     raise ValueError("Empty scenes")
-                return items
+                return parsed
 
         try:
-            directed = retry_with_backoff(_req, retries=2, base_delay=2.0, label=f"SceneDirector({model})")
-            logger.info("Scene Director crafted %d bespoke FLUX art prompts via %s", len(sentences), model)
+            res = retry_with_backoff(_req, retries=2, base_delay=2.0, label=f"SceneDirector({model})")
+            directed = res.get("scenes")
+            visual_anchor = str(res.get("visual_anchor", "")).strip()
+            logger.info("Scene Director locked visual anchor & %d cinema prompts via %s", len(sentences), model)
             break
         except Exception as exc:
             logger.warning("Scene Director model %s failed (%s)", model, exc)
 
     scenes: list[dict[str, Any]] = []
     for idx, sent in enumerate(sentences):
-        img_prompt = f"Detailed natural cinematic scene vividly showing: {sent}"
+        img_prompt = f"Cinematic 35mm documentary film still vividly depicting {sent}, natural realistic textures, dramatic chiaroscuro lighting"
         cam = VALID_CAMS[idx % len(VALID_CAMS)]
-        mot = VALID_MOTIONS[idx % len(VALID_MOTIONS)]
-        atm = "birds_sky" if any(k in sent.lower() for k in ("sky", "outside", "street", "town", "park", "beach", "cloud")) else ("mist_forest" if any(k in sent.lower() for k in ("forest", "woods", "night", "dark")) else "dust_indoors")
+        atm = "mist_fog" if any(k in sent.lower() for k in ("night", "storm", "ocean", "forest", "mountain", "dark")) else "dust_indoors"
         if directed and idx < len(directed) and isinstance(directed[idx], dict):
-            p = str(directed[idx].get("image_prompt", "")).strip()
-            c = str(directed[idx].get("camera", "")).strip()
-            if len(p) >= 20:
-                img_prompt = p
+            d = directed[idx]
+            p = _sanitize_no_text(str(d.get("image_prompt", "")).strip())
+            c = str(d.get("camera", "")).strip()
+            a = str(d.get("atmosphere", "")).strip()
+            if len(p.split()) >= 12:
+                img_prompt = f"{p}, {visual_anchor}" if (visual_anchor and visual_anchor.lower() not in p.lower() and idx > 0) else p
             if c in VALID_CAMS:
                 cam = c
-            m = str(d_item.get("motion_mode", "")).strip() if (d_item := directed[idx]) else ""
-            a = str(d_item.get("atmosphere", "")).strip() if d_item else ""
-            if m in VALID_MOTIONS:
-                mot = m
             if a in VALID_ATMOSPHERES:
                 atm = a
         scenes.append(
@@ -148,7 +151,6 @@ Include EXACTLY {len(sentences)} items.
                 "narration": sent,
                 "image_prompt": img_prompt,
                 "camera": cam,
-                "motion_mode": mot,
                 "atmosphere": atm,
                 "is_cta": idx == len(sentences) - 1,
             }

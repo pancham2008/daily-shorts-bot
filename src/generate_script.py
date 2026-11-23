@@ -1,4 +1,4 @@
-"""Generate weird, hilariously engaging English YouTube Shorts stories (95-115 words) + run AI Scene Director Manager."""
+"""Generate a gripping 60-90 second Untold Documentary Short (160-200 words) + Continuity-Locked Scene Director."""
 
 from __future__ import annotations
 
@@ -64,12 +64,12 @@ def _call_groq(api_key: str, prompt: str) -> dict[str, Any]:
                     "messages": [
                         {
                             "role": "system",
-                            "content": "You are a hilarious, addictive viral YouTube Shorts storyteller. Return ONLY one compact, valid JSON object with no markdown.",
+                            "content": "You are an elite Netflix-style mini-documentary writer for YouTube Shorts. Return ONLY one strictly valid JSON object with no markdown.",
                         },
                         {"role": "user", "content": prompt},
                     ],
-                    "temperature": 0.92,
-                    "max_tokens": 2200,
+                    "temperature": 0.85,
+                    "max_tokens": 2600,
                 }
             ).encode("utf-8")
             req = urllib.request.Request(
@@ -78,7 +78,7 @@ def _call_groq(api_key: str, prompt: str) -> dict[str, Any]:
                 headers={
                     "Authorization": f"Bearer {api_key}",
                     "Content-Type": "application/json",
-                    "User-Agent": "daily-shorts-bot/8.0",
+                    "User-Agent": "daily-shorts-bot/12.0",
                 },
                 method="POST",
             )
@@ -106,7 +106,6 @@ def _trim_script_words(script: str, max_words: int = 215) -> str:
     sentences = [s.strip() for s in re.split(r"(?<=[.!?])\s+", clean) if s.strip()]
     if len(sentences) <= 2:
         return " ".join(words[:max_words]).rstrip(",;:") + "."
-    # Keep first hook sentence and final CTA sentence, trim middle if needed
     first, last = sentences[0], sentences[-1]
     middle = sentences[1:-1]
     while middle and len(f"{first} {' '.join(middle)} {last}".split()) > max_words:
@@ -124,32 +123,32 @@ def generate_short_script(
     if not api_key:
         raise RuntimeError("API key secret (GEMINI_API_KEY) is missing.")
 
-    preset_name = config.get("preset", "weird_stories")
+    preset_name = config.get("preset", "untold_docs")
     preset = config["presets"].get(preset_name) or next(iter(config["presets"].values()))
     niche_desc = config.get("custom_niche", "").strip() or preset["niche_prompt"]
     language = config.get("language", "English")
     avoid_block = "\n".join(f"- {t}" for t in used_topics[-80:]) if used_topics else "None yet."
 
-    prompt = f"""Write ONE wildly entertaining, absurd, weird, useless-yet-completely-addictive short story for a USA/global English YouTube Short!
+    prompt = f"""Write ONE jaw-dropping, cinematic 60-90 second USA/Global YouTube Short mini-documentary script!
 
-Niche & Vibe:
+Channel Niche & 5 Dominating Pillars:
 {niche_desc}
 
 Language: {language}
 
 {analytics_feedback}
 
-Previously used stories (NEVER repeat):
+Previously covered topics (NEVER repeat):
 {avoid_block}
 
-MANDATORY STORYTELLING RULES:
-1. NO FINANCE LECTURES! Write a bizarre, funny, escalating micro-story that makes the viewer laugh and stay until the final second (e.g., a town that accidentally elected a stubborn goat as mayor, a guy who built a secret nap fort behind his office vending machine, a man who tried to legally rent a single cloud, a cat that fired its own butler, a guy who ordered 4,000 rubber ducks at 2 AM).
-2. 2-SECOND HOOK: Open right inside the absurd moment so nobody can scroll away. Never say "Hey guys" or "Today's story".
-3. ESCALATION & TWIST: Every sentence adds a funnier, weirder twist with vivid places and objects (bedroom, forest, beach, courtroom, kitchen, space, desert road, etc.).
-4. PUNCHY ENDING + CTA: End with a hilarious punchline + quick comment question + subscribe CTA (e.g., "Would you have voted for the goat? Comment YES or NO and subscribe for more weird stories!").
-5. STRICT LENGTH: 160 to 200 spoken words ONLY (11 to 14 short, crisp sentences — designed for a gripping 65 to 85 second YouTube Short; NEVER use em-dashes, use commas or periods; no brackets, no emojis).
-6. "description": 2 fun sentences + the comment question + 12 to 15 hashtags.
-7. "tags": list of 12 to 15 YouTube keyword tags (no # symbol).
+MANDATORY CINEMA STORYTELLING RULES:
+1. INSTANT 2-SECOND VISCERAL HOOK: Drop the viewer straight into the most shocking moment (e.g., "At 17,000 feet, the cockpit window blew out, and the captain was sucked halfway into the sky."). NEVER say "Hey guys", "Welcome back", or "In this video".
+2. REAL-WORLD SPECIFICITY: Use concrete dates, places, numbers, and sensory details (cold steel, roaring wind, flickering lights) so every single sentence paints a vivid movie frame.
+3. ESCALATING TENSION & PAYOFF: Build mystery and stakes every 2 sentences, reveal the mind-blowing twist or mechanism, and deliver a memorable final insight.
+4. PUNCHY ENDING + CTA: End with a sharp YES/NO or choice comment question + Subscribe CTA (e.g., "Could you have kept your nerve in that moment? Comment YES or NO and subscribe for more untold true stories!").
+5. STRICT LENGTH: 160 to 200 spoken words ONLY (12 to 15 crisp, visual sentences — ~65 to 85 seconds). NEVER use em-dashes (—) or en-dashes (–); use commas or periods. Pure spoken narration only — no brackets, no emojis, no markdown.
+6. "description": 2 gripping sentences + comment question + 12 to 15 hashtags.
+7. "tags": list of 12 to 15 high-search YouTube keyword tags (no # symbol).
 
 Return ONLY valid JSON with keys:
 "topic", "title", "hook_headline", "script", "description", "tags"
@@ -165,7 +164,7 @@ Return ONLY valid JSON with keys:
         response = client.models.generate_content(
             model=config.get("gemini_model", "gemini-2.5-flash"),
             contents=prompt,
-            config=types.GenerateContentConfig(response_mime_type="application/json", temperature=0.9),
+            config=types.GenerateContentConfig(response_mime_type="application/json", temperature=0.85),
         )
         data = _parse_json_lenient(response.text or "")
 
@@ -174,16 +173,15 @@ Return ONLY valid JSON with keys:
             raise ValueError(f"LLM response missing required field: {key}")
 
     data["script"] = _trim_script_words(str(data["script"]), max_words=215)
-    data["sources"] = ["Original comedic micro-story"]
+    data["sources"] = ["Historical & documented consumer/engineering case study"]
 
-    # Dedicated AI Scene Director Manager analyzes EVERY sentence and builds exact matching scenes!
-    logger.info("Handing script '%s' (%d words) to AI Scene Director Manager...", data["topic"], len(data["script"].split()))
+    logger.info("Handing documentary script '%s' (%d words) to Continuity-Locked Scene Director...", data["topic"], len(data["script"].split()))
     data["scenes"] = direct_scenes_for_script(data["script"], str(data["topic"]))
 
     desc = str(data["description"]).strip()
     existing_hashes = set(w.lower() for w in desc.split() if w.startswith("#"))
     extra_tags = [f"#{str(t).replace(' ', '').lstrip('#')}" for t in data.get("tags", [])]
-    fallback_hashes = ["#Shorts", "#YouTubeShorts", "#WeirdStories", "#FunnyStories", "#Storytime", "#Animation"]
+    fallback_hashes = ["#Shorts", "#YouTubeShorts", "#UntoldStories", "#TrueStory", "#Documentary", "#PanchamDocs"]
     to_add = [h for h in (extra_tags + fallback_hashes) if h.lower() not in existing_hashes]
     if len(existing_hashes) < 12 and to_add:
         desc = f"{desc}\n\n{' '.join(to_add[: 14 - len(existing_hashes)])}"

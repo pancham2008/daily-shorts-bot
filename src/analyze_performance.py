@@ -16,11 +16,11 @@ from src.utils import atomic_write_json, get_logger, safe_read_json
 logger = get_logger("analytics")
 
 VIDEO_TYPES = {
-    "absurd_animal_chaos": "A hilarious, ridiculous story where an animal (goat, cat, duck, squirrel) accidentally outsmarts humans or takes over a town.",
-    "bizarre_everyday_mistake": "An ordinary person makes one tiny silly mistake (like ordering 4,000 rubber ducks at 2 AM) that snowballs into total comedy chaos.",
-    "weird_law_courtroom": "A completely absurd, funny courtroom or small-town rule dispute over something utterly useless (like trying to rent a cloud).",
-    "secret_office_prank": "A clever, mischievous workplace or neighborhood prank (like building a secret nap fort behind a vending machine) that spirals out of control.",
-    "cosmic_weird_whatif": "A bizarre, funny sci-fi or magical everyday twist (like an alien who only visits Earth for 2 AM diner pizza).",
+    "genius_heists_escapes": "A real-world genius museum heist, clever con, or impossible prison escape with jaw-dropping tactical details.",
+    "real_survival_miracles": "A true human survival miracle against impossible odds (lost at sea, aviation emergency, mountain rescue) told with gripping tension.",
+    "historical_mysteries_treasures": "An unsolved historical mystery, lost gold treasure, or ancient engineering secret that still baffles modern experts.",
+    "fbi_psychology_power": "A real FBI negotiation tactic, psychological mind-trick, or historical power law people can immediately recognize and use.",
+    "mega_engineering_disasters": "A dramatic real-world skyscraper, bridge, ship, or space engineering failure caused by one tiny overlooked flaw.",
 }
 
 HOOK_STYLES = {

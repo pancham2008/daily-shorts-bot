@@ -12,7 +12,6 @@ from typing import Any
 import numpy as np
 
 from src.generate_art import generate_scene_artworks
-from src.living_photo import build_living_photo_layers
 from src.utils import atomic_write_json, get_logger
 
 logger = get_logger("render_marionette")
@@ -219,8 +218,7 @@ def render_short_video(
     duration = _probe_duration(audio_path)
     raw_scenes = scenes or [{"scene_type": "hero_closeup", "setting": "bank_street", "items": []}]
     synced_scenes = sync_scenes_to_narration(raw_scenes, captions, duration)
-    synced_scenes = generate_scene_artworks(synced_scenes, public_dir / 'art', steps=5)
-    synced_scenes = build_living_photo_layers(synced_scenes, public_dir / 'art')
+    synced_scenes = generate_scene_artworks(synced_scenes, public_dir / 'art', steps=8)
     twist_drop_sec = float(synced_scenes[2]["startSec"]) if len(synced_scenes) >= 4 else None
 
     repo_bgm = repo_root / "bgm.mp3"
