@@ -49,5 +49,32 @@ class TestV13FastCutCinema(unittest.TestCase):
             self.assertFalse(review_audio_captions_stage(f, dup)["approved"])
 
 
+    def test_visual_evolution_agents_boost_detail_and_evolve_memory(self):
+        from src.visual_evolution_agents import (
+            enhance_scenes_with_visual_agents,
+            evolve_visual_memory_after_run,
+            load_visual_memory,
+            score_prompt_detail_level,
+        )
+
+        low_score, missing = score_prompt_detail_level("A man standing in a room")
+        self.assertLess(low_score, 6)
+        self.assertTrue(len(missing) >= 3)
+
+        with tempfile.TemporaryDirectory() as td:
+            vmem = Path(td) / "visual_memory.json"
+            upgraded = enhance_scenes_with_visual_agents(
+                [{"scene_number": 1, "narration": "He opened the vault.", "image_prompt": "A man opening a vault"}],
+                "Museum Heist",
+                vmem,
+            )
+            new_score, _ = score_prompt_detail_level(upgraded[0]["image_prompt"])
+            self.assertGreaterEqual(new_score, 8)
+
+            evolved = evolve_visual_memory_after_run(vmem, "Museum Heist", 9.1, "Crisp lighting")
+            self.assertEqual(evolved["generation"], 2)
+            self.assertEqual(load_visual_memory(vmem)["generation"], 2)
+
+
 if __name__ == "__main__":
     unittest.main()
