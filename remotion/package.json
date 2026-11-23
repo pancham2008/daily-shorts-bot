@@ -1,9 +1,10 @@
 {
   "name": "daily-shorts-3d-renderer",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "private": true,
   "scripts": {
-    "render": "remotion render src/index.ts MoneyTrapShort3D"
+    "render": "remotion render src/index.ts MoneyTrapShort3D --gl=swangle",
+    "typecheck": "tsc --noEmit"
   },
   "dependencies": {
     "@react-three/fiber": "^8.17.10",
