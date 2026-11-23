@@ -52,46 +52,45 @@ def _call_groq(api_key: str, prompt: str) -> dict[str, Any]:
     models = [
         "openai/gpt-oss-120b",
         "openai/gpt-oss-20b",
-        "llama-3.1-8b-instant",
-        "qwen/qwen3.8-27b",
     ]
     last_err = None
     for model in models:
         def _do_req() -> dict[str, Any]:
-            payload = json.dumps(
-                {
-                    "model": model,
-                    "messages": [
-                        {
-                            "role": "system",
-                            "content": "You are an elite Netflix-style mini-documentary writer for YouTube Shorts. Return ONLY one strictly valid JSON object with no markdown.",
-                        },
-                        {"role": "user", "content": prompt},
-                    ],
-                    "temperature": 0.85,
-                    "max_tokens": 2600,
-                }
-            ).encode("utf-8")
+            body_obj: dict[str, Any] = {
+                "model": model,
+                "messages": [
+                    {
+                        "role": "system",
+                        "content": "You are an elite Netflix-style mini-documentary writer for YouTube Shorts. Return ONLY one strictly valid JSON object with no markdown.",
+                    },
+                    {"role": "user", "content": prompt},
+                ],
+                "temperature": 0.8,
+                "max_tokens": 6000,
+                "reasoning_effort": "low",
+            }
+            payload = json.dumps(body_obj).encode("utf-8")
             req = urllib.request.Request(
                 "https://api.groq.com/openai/v1/chat/completions",
                 data=payload,
                 headers={
                     "Authorization": f"Bearer {api_key}",
                     "Content-Type": "application/json",
-                    "User-Agent": "daily-shorts-bot/12.0",
+                    "User-Agent": "daily-shorts-bot/12.1",
                 },
                 method="POST",
             )
             with urllib.request.urlopen(req, timeout=60) as resp:
                 body = json.loads(resp.read().decode("utf-8"))
-                content = body["choices"][0]["message"].get("content") or ""
+                msg = body["choices"][0]["message"]
+                content = (msg.get("content") or "").strip()
                 parsed = _parse_json_lenient(content)
                 if not isinstance(parsed, dict):
                     raise ValueError("Top-level JSON is not an object")
                 return parsed
 
         try:
-            return retry_with_backoff(_do_req, retries=2, base_delay=2.5, label=f"Groq({model})")
+            return retry_with_backoff(_do_req, retries=2, base_delay=3.0, label=f"Groq({model})")
         except Exception as exc:
             last_err = str(exc)
             logger.warning("Model %s failed; trying next fallback.", model)
@@ -143,10 +142,10 @@ Previously covered topics (NEVER repeat):
 
 MANDATORY CINEMA STORYTELLING RULES:
 1. INSTANT 2-SECOND VISCERAL HOOK: Drop the viewer straight into the most shocking moment (e.g., "At 17,000 feet, the cockpit window blew out, and the captain was sucked halfway into the sky."). NEVER say "Hey guys", "Welcome back", or "In this video".
-2. REAL-WORLD SPECIFICITY: Use concrete dates, places, numbers, and sensory details (cold steel, roaring wind, flickering lights) so every single sentence paints a vivid movie frame.
+2. REAL-WORLD SPECIFICITY: Use concrete dates, places, numbers, and sensory details so every single sentence paints a vivid movie frame.
 3. ESCALATING TENSION & PAYOFF: Build mystery and stakes every 2 sentences, reveal the mind-blowing twist or mechanism, and deliver a memorable final insight.
-4. PUNCHY ENDING + CTA: End with a sharp YES/NO or choice comment question + Subscribe CTA (e.g., "Could you have kept your nerve in that moment? Comment YES or NO and subscribe for more untold true stories!").
-5. STRICT LENGTH: 160 to 200 spoken words ONLY (12 to 15 crisp, visual sentences — ~65 to 85 seconds). NEVER use em-dashes (—) or en-dashes (–); use commas or periods. Pure spoken narration only — no brackets, no emojis, no markdown.
+4. PUNCHY ENDING + CTA: End with a sharp YES/NO comment question + Subscribe CTA.
+5. STRICT LENGTH: 160 to 200 spoken words ONLY (12 to 15 crisp, visual sentences — ~65 to 85 seconds). NEVER use em-dashes or en-dashes; use commas or periods. Pure spoken narration only — no brackets, no emojis, no markdown.
 6. "description": 2 gripping sentences + comment question + 12 to 15 hashtags.
 7. "tags": list of 12 to 15 high-search YouTube keyword tags (no # symbol).
 
@@ -173,7 +172,7 @@ Return ONLY valid JSON with keys:
             raise ValueError(f"LLM response missing required field: {key}")
 
     data["script"] = _trim_script_words(str(data["script"]), max_words=215)
-    data["sources"] = ["Historical & documented consumer/engineering case study"]
+    data["sources"] = ["Historical & documented case study"]
 
     logger.info("Handing documentary script '%s' (%d words) to Continuity-Locked Scene Director...", data["topic"], len(data["script"].split()))
     data["scenes"] = direct_scenes_for_script(data["script"], str(data["topic"]))
