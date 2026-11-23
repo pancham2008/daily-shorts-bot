@@ -170,7 +170,8 @@ def main() -> None:
                 gl_renderer=str(video_cfg.get("gl_renderer", "swangle")),
             )
 
-            m4 = review_final_video_stage(video_path, min_score=min_score)
+            rendered_scenes = safe_read_json(root / 'remotion' / 'render_props.json', {}).get('scenes', meta.get('scenes', []))
+            m4 = review_final_video_stage(video_path, meta=meta, scenes=rendered_scenes, min_score=min_score)
             logger.info("MANAGER 4 (Final Video): approved=%s | score=%.1f/10 | %s", m4["approved"], m4["score"], m4["summary"])
             if not m4["approved"]:
                 delete_rejected_artifacts(video_path, mp3_path, captions_path, storyboard_path)
