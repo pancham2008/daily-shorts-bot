@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import subprocess
 import urllib.request
 from pathlib import Path
 from typing import Any
@@ -13,6 +14,21 @@ from src.render_video import validate_rendered_video
 from src.utils import get_logger
 
 logger = get_logger("quality_manager")
+
+
+
+def _has_excessive_black_frames(video_path: Path) -> bool:
+    """Use FFmpeg blackdetect to catch accidental frozen/black renders before publishing."""
+    try:
+        proc = subprocess.run(
+            ["ffmpeg", "-i", str(video_path), "-vf", "blackdetect=d=1.5:pix_th=0.08", "-an", "-f", "null", "-"],
+            capture_output=True,
+            text=True,
+            timeout=30,
+        )
+        return "black_duration:" in (proc.stderr or "")
+    except Exception:
+        return False
 
 
 def _technical_audit(
@@ -47,6 +63,8 @@ def _technical_audit(
     if not scenes or len(scenes) < 6:
         failures.append("Storyboard has too few animated scenes (need 8-9).")
 
+    if _has_excessive_black_frames(video_path):
+        failures.append("Rendered video contains >1.5s black/blank frames.")
     metrics["total_scenes"] = len(scenes)
     return failures, metrics
 

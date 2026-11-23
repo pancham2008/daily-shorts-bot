@@ -9,6 +9,7 @@ import urllib.request
 from pathlib import Path
 from typing import Any
 
+from src.math_verifier import verify_and_fix_scene_math
 from src.utils import atomic_write_json, get_logger, retry_with_backoff, safe_read_json
 
 logger = get_logger("script_gen")
@@ -215,7 +216,8 @@ Previously used topics (NEVER repeat):
 
 MANDATORY RULES:
 1. Build 8 to 9 sequential scenes in "scenes". Each scene's "narration" is 1-2 short, dramatic spoken sentences (total across all scenes: 115 to 140 spoken words).
-2. Scene 1 MUST be a shocking 2-second hook. Never say "Hey guys" or "In this video".
+2. Internally brainstorm 5 different pattern-interrupt hooks, pick the SINGLE sharpest 2-second hook for Scene 1, and NEVER repeat clichés or say "Hey guys".
+2b. Label clearly if a dollar example is an illustrative consumer scenario vs a verified reported fee; never invent fake statistics.
 3. Middle scenes expose the hidden pricing/tech/finance trap with real US dollar figures ($ signs always included).
 4. Final scene MUST end with a YES/NO comment question + Subscribe CTA.
 5. Choose "scene_type" from: {", ".join(VALID_SCENE_TYPES)} (never repeat the same scene_type twice in a row; final scene MUST be "cta_finale").
@@ -248,7 +250,9 @@ Each item in "scenes" has keys: "scene_type", "setting", "narration", "items".
         if key not in data or not data[key]:
             raise ValueError(f"LLM response missing required field: {key}")
 
-    scenes = normalize_scenes(data.get("scenes"))
+    scenes, math_warnings = verify_and_fix_scene_math(normalize_scenes(data.get("scenes")))
+    for mw in math_warnings:
+        logger.warning("MathVerifier: %s", mw)
     combined_script = " ".join(s["narration"] for s in scenes if s.get("narration")).strip() or str(data.get("script", "")).strip()
     if not combined_script:
         raise ValueError("No narration text found in scenes.")

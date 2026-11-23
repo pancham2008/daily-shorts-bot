@@ -145,6 +145,12 @@ def upload_short(
 
         youtube_pub = get_authenticated_service()
         is_ready, processing_note = verify_video_processing(youtube_pub, video_id)
+        extra_polls = 0
+        while is_ready and 'processing=processing' in processing_note and extra_polls < 3:
+            logger.info('YouTube still processing HD (%s); waiting 60s more before Public...', processing_note)
+            time.sleep(60)
+            extra_polls += 1
+            is_ready, processing_note = verify_video_processing(youtube_pub, video_id)
         if not is_ready:
             logger.error("Video failed YouTube processing check (%s) — keeping UNLISTED for safety!", processing_note)
             return {
