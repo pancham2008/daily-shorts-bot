@@ -1,0 +1,13 @@
+{
+  "generation": 1,
+  "master_visual_rules": [
+    "Always include a foreground depth element (out-of-focus railing, rain-streaked window, dust motes, or shadowed doorframe) for true 3D cinema depth.",
+    "Specify exact lens & lighting (e.g. 85mm shallow DOF close-up with amber rim light, or 24mm moody wide shot with volumetric fog shafts).",
+    "Describe real physical micro-textures: weathered skin pores, damp wool fabric, scratched brass, reflections on wet stone, or flickering CRT glow."
+  ],
+  "visual_avoid_rules": [
+    "Never produce flat centered portraits with plain empty walls.",
+    "Never include text, signs, letters, logos, or split-screen collages."
+  ],
+  "latest_upgrade_note": "Initialized V14 Cinema Micro-Detail baseline."
+}

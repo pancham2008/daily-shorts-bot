@@ -23,6 +23,7 @@ from src.stage_managers import (
     review_script_stage,
 )
 from src.upload_youtube import upload_short
+from src.visual_evolution_agents import enhance_scenes_with_visual_agents, evolve_visual_memory_after_run
 from src.utils import atomic_write_json, cleanup_temp_outputs, get_logger, safe_read_json
 
 logger = get_logger("main")
@@ -45,6 +46,7 @@ def main() -> None:
     strategy_path = root / "strategy_memory.json"
     replied_path = root / "replied_comments.json"
     ceo_log_path = root / "ceo_decisions.json"
+    visual_mem_path = root / "visual_memory.json"
     out_dir = root / "output"
     out_dir.mkdir(parents=True, exist_ok=True)
 
@@ -122,6 +124,8 @@ def main() -> None:
                 manager_feedback = f"SCRIPT MANAGER REJECTED ({m1['score']}/10): {m1['summary']} FIX: {m1['fixes']}"
                 continue
 
+            logger.info("[3b/7] Visual Evolution Agents 1 & 2 upgrading scene micro-details & cinematography...")
+            meta["scenes"] = enhance_scenes_with_visual_agents(meta.get("scenes", []), str(meta.get("topic", "")), visual_mem_path)
             m2 = review_scenes_stage(meta.get("scenes", []), min_score=min_score)
             logger.info("MANAGER 2 (Scenes): approved=%s | score=%.1f/10 | %s", m2["approved"], m2["score"], m2["summary"])
             if not m2["approved"]:
@@ -182,7 +186,8 @@ def main() -> None:
             approved_meta = meta
             approved_video = video_path
             final_scores = {"script": m1["score"], "scenes": m2["score"], "audio": m3["score"], "video": m4["score"]}
-            logger.info("ALL 4 STAGE MANAGERS APPROVED! Scores=%s", final_scores)
+            logger.info("ALL STAGE MANAGERS & 10-MEMBER BOARD APPROVED! Scores=%s", final_scores)
+            evolve_visual_memory_after_run(visual_mem_path, str(meta.get("topic", "")), m4["score"], m4.get("summary", ""))
             break
 
         if not approved_video or not approved_meta:
