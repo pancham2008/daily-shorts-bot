@@ -1,9 +1,10 @@
-"""Generate a source-grounded USA 3D Short script + rich 10-scene storyboard using Groq Free Tier with retries."""
+"""Generate a source-grounded USA 3D Short script + rich 10-scene storyboard using Groq Free Tier with JSON repair & retries."""
 
 from __future__ import annotations
 
 import json
 import os
+import re
 import urllib.error
 import urllib.request
 from pathlib import Path
@@ -59,7 +60,7 @@ def save_used_topic(path: Path, topic: str) -> None:
 
 
 def _extract_json_text(raw: str) -> str:
-    txt = raw.strip()
+    txt = (raw or "").strip()
     if "```" in txt:
         for part in txt.split("```"):
             s = part.strip()
@@ -71,23 +72,38 @@ def _extract_json_text(raw: str) -> str:
     return txt[start : end + 1] if start != -1 and end > start else txt
 
 
-def _call_groq(api_key: str, prompt: str) -> str:
-    models = ["openai/gpt-oss-120b", "openai/gpt-oss-20b", "qwen/qwen3.8-27b"]
+def _parse_json_lenient(raw: str) -> dict[str, Any]:
+    """Parse JSON from LLM output with automatic repair for trailing commas and control characters."""
+    extracted = _extract_json_text(raw)
+    if not extracted:
+        raise ValueError("Empty LLM content")
+    # Clean trailing commas before } or ]
+    cleaned = re.sub(r",\s*([}\]])", r"\1", extracted)
+    return json.loads(cleaned, strict=False)
+
+
+def _call_groq(api_key: str, prompt: str) -> dict[str, Any]:
+    models = [
+        "openai/gpt-oss-120b",
+        "openai/gpt-oss-20b",
+        "llama-3.1-8b-instant",
+        "qwen/qwen3.8-27b",
+    ]
     last_err = None
     for model in models:
-        def _do_req() -> str:
+        def _do_req() -> dict[str, Any]:
             payload = json.dumps(
                 {
                     "model": model,
                     "messages": [
                         {
                             "role": "system",
-                            "content": "You are a viral USA YouTube Shorts storyteller and storyboard director. Return ONLY one valid JSON object.",
+                            "content": "You are a viral USA YouTube Shorts storyteller. Output ONLY one compact, strictly valid JSON object with double quotes and no markdown.",
                         },
                         {"role": "user", "content": prompt},
                     ],
-                    "temperature": 0.85,
-                    "max_tokens": 3000,
+                    "temperature": 0.75,
+                    "max_tokens": 4096,
                 }
             ).encode("utf-8")
             req = urllib.request.Request(
@@ -96,18 +112,21 @@ def _call_groq(api_key: str, prompt: str) -> str:
                 headers={
                     "Authorization": f"Bearer {api_key}",
                     "Content-Type": "application/json",
-                    "User-Agent": "daily-shorts-bot/2.0",
+                    "User-Agent": "daily-shorts-bot/2.1",
                 },
                 method="POST",
             )
             with urllib.request.urlopen(req, timeout=60) as resp:
                 body = json.loads(resp.read().decode("utf-8"))
-                extracted = _extract_json_text(body["choices"][0]["message"]["content"])
-                json.loads(extracted)
-                return extracted
+                msg = body["choices"][0]["message"]
+                content = msg.get("content") or ""
+                parsed = _parse_json_lenient(content)
+                if not isinstance(parsed, dict):
+                    raise ValueError("Top-level JSON is not an object")
+                return parsed
 
         try:
-            return retry_with_backoff(_do_req, retries=2, base_delay=2.0, label=f"Groq({model})")
+            return retry_with_backoff(_do_req, retries=2, base_delay=2.5, label=f"Groq({model})")
         except Exception as exc:
             last_err = str(exc)
             logger.warning("Model %s failed; trying next fallback.", model)
@@ -237,7 +256,7 @@ def generate_short_script(
     language = config.get("language", "English")
     avoid_block = "\n".join(f"- {t}" for t in used_topics[-80:]) if used_topics else "None yet."
 
-    prompt = f"""Write ONE viral USA-audience 3D animated YouTube Short script and detailed 10-scene storyboard.
+    prompt = f"""Write ONE viral USA-audience 3D animated YouTube Short script and 10-scene storyboard.
 
 Core Channel Niche:
 {niche_desc}
@@ -251,24 +270,19 @@ Language: {language}
 Previously used topics (NEVER repeat):
 {avoid_block}
 
-MANDATORY VIRAL & FACTUAL STRUCTURE:
+MANDATORY RULES:
 1. SHOCKING 2-SECOND HOOK (0-3s): Grab attention immediately with a relatable American consumer moment. Never say "Hey guys" or "In this video".
-2. THE TWIST & VERIFIED NUMBERS (3-24s): Unpack the hidden pricing or tech trap with clear, realistic US dollar figures (always include $ signs). Use "..." once or twice before the twist for dramatic TTS pacing. Never invent fake studies or unsupported scam allegations against named individuals.
+2. THE TWIST & VERIFIED NUMBERS (3-24s): Unpack the hidden pricing or tech trap with clear US dollar figures (always include $ signs). Use "..." once or twice before the twist for dramatic pacing. Never invent fake studies or unsupported allegations.
 3. THE POWER TAKEAWAY (24-36s): Give ONE practical consumer rule to avoid the trap.
-4. SPOKEN YES/NO COMMENT QUESTION + SUBSCRIBE CTA (last 6-8 seconds — MUST BE SPOKEN IN THE SCRIPT):
-   End naturally with a punchy YES/NO comment question + subscribe CTA.
-5. Total length: 115 to 140 spoken words ONLY (pure narration ready for TTS — no brackets, no emojis, no markdown).
-6. Sources: Include a "sources" list of 1-3 factual source references (publisher name + URL from the RSS headlines above if used, or official consumer agency reference like FTC/CFPB).
-7. SEO & Hashtags:
-   - "description": 2 punchy sentences + the comment question + 12 to 15 relevant hashtags.
-   - "tags": list of 12 to 15 YouTube keyword tags (no # symbol).
-8. Provide EXACTLY 10 scenes in "scenes":
-   Each scene object has:
+4. SPOKEN YES/NO COMMENT QUESTION + SUBSCRIBE CTA (last 6-8 seconds — MUST BE SPOKEN IN THE SCRIPT).
+5. Total length: 115 to 140 spoken words ONLY (pure narration text ready for TTS — no brackets, no emojis, no markdown, no unescaped double quotes inside text).
+6. "sources": 1-2 short factual source strings (publisher name from headlines above or FTC/CFPB).
+7. "description": 2 punchy sentences + the comment question + 12 to 15 hashtags.
+8. "tags": list of 12 to 15 YouTube keyword tags (no # symbol).
+9. "scenes": EXACTLY 10 compact objects, each with ONLY these 4 keys:
    - "visual": one of {", ".join(VALID_VISUALS)} (use "dynamic_bars" AT MOST ONCE; Scene 10 MUST be "cta_finale"; never repeat the same visual twice in a row)
    - "env": one of {", ".join(VALID_ENVS)}
    - "camera": one of {", ".join(VALID_CAMS)}
-   - "narration": the sentence(s) spoken in this scene
-   - "visual_description": concise 1-line 3D staging note
    - "items": ONLY for "dynamic_bars", "fee_receipt", "contract_stamp", or "phone_trap" — 3 short strings like ["LISTED: $19", "FEE: +$11", "TOTAL: $30"]; else [].
 
 Return ONLY valid JSON with keys:
@@ -276,7 +290,7 @@ Return ONLY valid JSON with keys:
 """
 
     if api_key.startswith("gsk_"):
-        raw_text = _call_groq(api_key, prompt)
+        data = _call_groq(api_key, prompt)
     else:
         from google import genai
         from google.genai import types
@@ -285,11 +299,10 @@ Return ONLY valid JSON with keys:
         response = client.models.generate_content(
             model=config.get("gemini_model", "gemini-2.5-flash"),
             contents=prompt,
-            config=types.GenerateContentConfig(response_mime_type="application/json", temperature=0.85),
+            config=types.GenerateContentConfig(response_mime_type="application/json", temperature=0.8),
         )
-        raw_text = _extract_json_text(response.text or "")
+        data = _parse_json_lenient(response.text or "")
 
-    data = json.loads(raw_text)
     for key in ["topic", "title", "hook_headline", "script", "description", "tags"]:
         if key not in data or not data[key]:
             raise ValueError(f"LLM response missing required field: {key}")
@@ -299,7 +312,7 @@ Return ONLY valid JSON with keys:
 
     sources = data.get("sources")
     if not isinstance(sources, list) or not sources:
-        sources = ["Consumer pricing & behavioral economics reference (verify against current US consumer disclosures)"]
+        sources = ["Consumer pricing & behavioral economics reference"]
     data["sources"] = [str(s).strip() for s in sources[:5]]
 
     desc = str(data["description"]).strip()
