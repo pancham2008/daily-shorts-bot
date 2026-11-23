@@ -1,11 +1,10 @@
-"""Generate a source-grounded USA 3D Short script + rich 10-scene storyboard using Groq Free Tier with JSON repair & retries."""
+"""Generate a word-to-word scene-matched USA YouTube Short script with concrete real-world HD video queries per scene."""
 
 from __future__ import annotations
 
 import json
 import os
 import re
-import urllib.error
 import urllib.request
 from pathlib import Path
 from typing import Any
@@ -14,37 +13,8 @@ from src.utils import atomic_write_json, get_logger, retry_with_backoff, safe_re
 
 logger = get_logger("script_gen")
 
-VALID_VISUALS = [
-    "puppet_hook",
-    "phone_trap",
-    "fee_receipt",
-    "contract_stamp",
-    "dynamic_bars",
-    "money_drain",
-    "digital_lock",
-    "year_stack",
-    "real_brain",
-    "alarm_clock",
-    "hero_shield",
-    "cta_finale",
-]
-VALID_ENVS = ["apartment", "store", "city_night"]
-VALID_CAMS = ["zoom_in", "pan_right", "pan_left", "zoom_out"]
-
-DEFAULT_SFX_BY_VISUAL = {
-    "puppet_hook": "ui_pop",
-    "phone_trap": "alert_ping",
-    "fee_receipt": "cash_ding",
-    "contract_stamp": "stamp_thud",
-    "dynamic_bars": "cash_ding",
-    "money_drain": "cash_ding",
-    "digital_lock": "stamp_thud",
-    "year_stack": "cash_ding",
-    "real_brain": "whoosh_pulse",
-    "alarm_clock": "alert_ping",
-    "hero_shield": "uplift_chime",
-    "cta_finale": "uplift_chime",
-}
+VALID_OVERLAYS = ["none", "price_tag", "receipt_card", "cta_subscribe"]
+VALID_CAMS = ["zoom_in", "zoom_out", "pan_right", "pan_left"]
 
 
 def load_used_topics(path: Path) -> list[str]:
@@ -73,11 +43,9 @@ def _extract_json_text(raw: str) -> str:
 
 
 def _parse_json_lenient(raw: str) -> dict[str, Any]:
-    """Parse JSON from LLM output with automatic repair for trailing commas and control characters."""
     extracted = _extract_json_text(raw)
     if not extracted:
         raise ValueError("Empty LLM content")
-    # Clean trailing commas before } or ]
     cleaned = re.sub(r",\s*([}\]])", r"\1", extracted)
     return json.loads(cleaned, strict=False)
 
@@ -98,7 +66,7 @@ def _call_groq(api_key: str, prompt: str) -> dict[str, Any]:
                     "messages": [
                         {
                             "role": "system",
-                            "content": "You are a viral USA YouTube Shorts storyteller. Output ONLY one compact, strictly valid JSON object with double quotes and no markdown.",
+                            "content": "You are a viral USA YouTube Shorts director. Return ONLY one compact, strictly valid JSON object with double quotes and no markdown.",
                         },
                         {"role": "user", "content": prompt},
                     ],
@@ -112,14 +80,13 @@ def _call_groq(api_key: str, prompt: str) -> dict[str, Any]:
                 headers={
                     "Authorization": f"Bearer {api_key}",
                     "Content-Type": "application/json",
-                    "User-Agent": "daily-shorts-bot/2.1",
+                    "User-Agent": "daily-shorts-bot/3.0",
                 },
                 method="POST",
             )
             with urllib.request.urlopen(req, timeout=60) as resp:
                 body = json.loads(resp.read().decode("utf-8"))
-                msg = body["choices"][0]["message"]
-                content = msg.get("content") or ""
+                content = body["choices"][0]["message"].get("content") or ""
                 parsed = _parse_json_lenient(content)
                 if not isinstance(parsed, dict):
                     raise ValueError("Top-level JSON is not an object")
@@ -147,94 +114,66 @@ def _parse_items(raw_items: Any) -> list[list[str]]:
 
 
 def normalize_scenes(raw_scenes: Any) -> list[dict[str, Any]]:
-    """Validate and enrich the 10-scene storyboard with full director metadata and zero duplicate bar charts."""
+    """Validate real-footage scenes, preserving exact narration, real video_query, and zero fake placeholder prices."""
     cleaned: list[dict[str, Any]] = []
-    prev_vis = None
-    bars_used = False
     seq = raw_scenes if isinstance(raw_scenes, list) else []
 
     for idx, sc in enumerate(seq[:10]):
         obj = sc if isinstance(sc, dict) else {}
-        vis = str(obj.get("visual", "")).strip()
-        env = str(obj.get("env", "")).strip()
+        narration = str(obj.get("narration", "")).strip()
+        vq = str(obj.get("video_query", "")).strip() or "american city street walking"
+        fq = str(obj.get("fallback_query", "")).strip() or "person lifestyle"
+        overlay = str(obj.get("overlay_type", "none")).strip().lower()
+        if overlay not in VALID_OVERLAYS:
+            overlay = "none"
         cam = str(obj.get("camera", "")).strip()
-        items = _parse_items(obj.get("items", []))
-
-        if vis == "dynamic_bars":
-            if bars_used:
-                vis = "year_stack" if prev_vis != "year_stack" else "fee_receipt"
-            else:
-                bars_used = True
-
-        if vis not in VALID_VISUALS or vis == prev_vis or (idx < 9 and vis == "cta_finale"):
-            cands = [
-                v
-                for v in VALID_VISUALS
-                if v != prev_vis and v != "cta_finale" and (v != "dynamic_bars" or not bars_used)
-            ]
-            vis = cands[idx % len(cands)]
-        prev_vis = vis
-
-        if env not in VALID_ENVS:
-            env = VALID_ENVS[idx % len(VALID_ENVS)]
         if cam not in VALID_CAMS:
             cam = VALID_CAMS[idx % len(VALID_CAMS)]
+        items = _parse_items(obj.get("items", []))
+        # Never show empty receipt/price cards
+        if overlay in ("price_tag", "receipt_card") and len(items) < 2:
+            overlay = "none"
+            items = []
 
         cleaned.append(
             {
                 "scene_number": idx + 1,
-                "visual": vis,
-                "env": env,
+                "narration": narration,
+                "video_query": vq,
+                "fallback_query": fq,
+                "overlay_type": overlay,
                 "camera": cam,
                 "items": items,
-                "narration": str(obj.get("narration", "")).strip(),
-                "visual_description": str(obj.get("visual_description", f"3D {vis.replace('_', ' ')} in {env}")).strip(),
-                "lighting": str(obj.get("lighting", "3-point studio + cyan/gold rim")).strip(),
-                "motion_graphics": str(obj.get("motion_graphics", "spring entrance + karaoke captions")).strip(),
-                "bgm_cue": str(obj.get("bgm_cue", "twist_drop" if idx == 2 else "ducked_bed")).strip(),
-                "sfx_cue": str(obj.get("sfx_cue", DEFAULT_SFX_BY_VISUAL.get(vis, "whoosh"))).strip(),
-                "transition": str(obj.get("transition", "whip_whoosh" if idx > 0 else "hard_hook")).strip(),
+                "sfx_cue": "cash_ding" if overlay in ("price_tag", "receipt_card") else ("uplift_chime" if overlay == "cta_subscribe" else "whoosh"),
             }
         )
 
-    if len(cleaned) < 10:
-        fallback_templates = [
-            ("puppet_hook", "store", "zoom_in", []),
-            ("phone_trap", "apartment", "zoom_in", [["DEAL", "$19"], ["AUTO-RENEW", "ON"], ["HIDDEN FEE", "+$11"]]),
-            ("contract_stamp", "city_night", "pan_right", [["CLAUSE 14", "AUTO-BILL"], ["CANCEL FEE", "$99"], ["LOCK-IN", "12 MO"]]),
-            ("dynamic_bars", "store", "zoom_in", [["LISTED", "$19"], ["FEE", "+$11"], ["TOTAL", "$30"]]),
-            ("money_drain", "apartment", "pan_left", []),
-            ("digital_lock", "city_night", "zoom_in", []),
-            ("year_stack", "store", "zoom_out", []),
-            ("real_brain", "city_night", "pan_right", []),
-            ("hero_shield", "apartment", "zoom_out", []),
-            ("cta_finale", "city_night", "zoom_in", []),
+    if len(cleaned) < 6:
+        defaults = [
+            ("busy city street coffee shop exterior", "city street"),
+            ("barista pouring latte coffee cup closeup", "coffee cup"),
+            ("person looking shocked at receipt", "paper receipt"),
+            ("customer paying credit card terminal", "credit card"),
+            ("person checking smartphone banking app", "smartphone"),
+            ("person smiling walking city street", "happy person"),
         ]
-        while len(cleaned) < 10:
+        while len(cleaned) < 6:
             idx = len(cleaned)
-            vis, env, cam, items = fallback_templates[idx]
-            if vis == "dynamic_bars" and bars_used:
-                vis, items = "fee_receipt", []
-            elif vis == "dynamic_bars":
-                bars_used = True
+            vq, fq = defaults[idx]
             cleaned.append(
                 {
                     "scene_number": idx + 1,
-                    "visual": vis,
-                    "env": env,
-                    "camera": cam,
-                    "items": items,
                     "narration": "",
-                    "visual_description": f"3D {vis.replace('_', ' ')} scene",
-                    "lighting": "3-point studio + cyan/gold rim",
-                    "motion_graphics": "spring pop + karaoke captions",
-                    "bgm_cue": "twist_drop" if idx == 2 else "ducked_bed",
-                    "sfx_cue": DEFAULT_SFX_BY_VISUAL.get(vis, "whoosh"),
-                    "transition": "whip_whoosh" if idx > 0 else "hard_hook",
+                    "video_query": vq,
+                    "fallback_query": fq,
+                    "overlay_type": "cta_subscribe" if idx == 5 else "none",
+                    "camera": VALID_CAMS[idx % len(VALID_CAMS)],
+                    "items": [],
+                    "sfx_cue": "uplift_chime" if idx == 5 else "whoosh",
                 }
             )
 
-    cleaned[-1]["visual"] = "cta_finale"
+    cleaned[-1]["overlay_type"] = "cta_subscribe"
     cleaned[-1]["items"] = []
     cleaned[-1]["sfx_cue"] = "uplift_chime"
     return cleaned
@@ -256,7 +195,7 @@ def generate_short_script(
     language = config.get("language", "English")
     avoid_block = "\n".join(f"- {t}" for t in used_topics[-80:]) if used_topics else "None yet."
 
-    prompt = f"""Write ONE viral USA-audience 3D animated YouTube Short script and 10-scene storyboard.
+    prompt = f"""Write ONE viral USA-audience YouTube Short built from 8 to 10 REAL-WORLD HD VIDEO SCENES that match the narration WORD-FOR-WORD.
 
 Core Channel Niche:
 {niche_desc}
@@ -271,22 +210,21 @@ Previously used topics (NEVER repeat):
 {avoid_block}
 
 MANDATORY RULES:
-1. SHOCKING 2-SECOND HOOK (0-3s): Grab attention immediately with a relatable American consumer moment. Never say "Hey guys" or "In this video".
-2. THE TWIST & VERIFIED NUMBERS (3-24s): Unpack the hidden pricing or tech trap with clear US dollar figures (always include $ signs). Use "..." once or twice before the twist for dramatic pacing. Never invent fake studies or unsupported allegations.
-3. THE POWER TAKEAWAY (24-36s): Give ONE practical consumer rule to avoid the trap.
-4. SPOKEN YES/NO COMMENT QUESTION + SUBSCRIBE CTA (last 6-8 seconds — MUST BE SPOKEN IN THE SCRIPT).
-5. Total length: 115 to 140 spoken words ONLY (pure narration text ready for TTS — no brackets, no emojis, no markdown, no unescaped double quotes inside text).
-6. "sources": 1-2 short factual source strings (publisher name from headlines above or FTC/CFPB).
-7. "description": 2 punchy sentences + the comment question + 12 to 15 hashtags.
-8. "tags": list of 12 to 15 YouTube keyword tags (no # symbol).
-9. "scenes": EXACTLY 10 compact objects, each with ONLY these 4 keys:
-   - "visual": one of {", ".join(VALID_VISUALS)} (use "dynamic_bars" AT MOST ONCE; Scene 10 MUST be "cta_finale"; never repeat the same visual twice in a row)
-   - "env": one of {", ".join(VALID_ENVS)}
-   - "camera": one of {", ".join(VALID_CAMS)}
-   - "items": ONLY for "dynamic_bars", "fee_receipt", "contract_stamp", or "phone_trap" — 3 short strings like ["LISTED: $19", "FEE: +$11", "TOTAL: $30"]; else [].
+1. Build the story as 8 to 10 sequential scenes in "scenes". Each scene's "narration" is 1-2 short, punchy spoken sentences (total across all scenes: 115 to 140 spoken words).
+2. Scene 1 MUST be a shocking 2-second hook. Never say "Hey guys" or "In this video".
+3. Middle scenes unpack the real-world consumer trap with concrete US dollar figures ($ signs always included) and vivid storytelling.
+4. Final scene MUST end with a punchy YES/NO comment question + Subscribe CTA.
+5. CRITICAL VISUAL MATCHING: For EVERY scene, write a concrete 3-5 word "video_query" for stock footage that LITERALLY shows what the narrator is saying in that exact sentence (real humans, real buildings, real roads, coffee cups, grocery aisles, airports, smartphones, receipts — NEVER abstract shapes!).
+   - Example if talking about a $5 latte: Scene 1 video_query = "barista pouring latte coffee cup", Scene 2 = "coffee shop interior customers", Scene 3 = "customer looking shocked at receipt", Scene 4 = "busy city street cafe building".
+   - Also provide a simple 2-word "fallback_query" (e.g. "coffee cup", "cafe counter", "city street").
+6. "overlay_type": "none" for most scenes; use "receipt_card" or "price_tag" ONLY on 1-2 scenes where exact dollar math is spoken (and fill "items" with 2-3 strings like ["LATTE: $5.00", "UPGRADE: +$1.25", "TOTAL: $7.25"] matching THIS exact script!); final scene MUST be "cta_subscribe".
+7. "sources": 1-2 short factual source strings.
+8. "description": 2 punchy sentences + the comment question + 12 to 15 hashtags.
+9. "tags": list of 12 to 15 YouTube keyword tags (no # symbol).
 
 Return ONLY valid JSON with keys:
-"topic", "title", "hook_headline", "script", "sources", "description", "tags", "scenes"
+"topic", "title", "hook_headline", "sources", "description", "tags", "scenes"
+Each item in "scenes" has keys: "narration", "video_query", "fallback_query", "overlay_type", "camera", "items".
 """
 
     if api_key.startswith("gsk_"):
@@ -303,12 +241,21 @@ Return ONLY valid JSON with keys:
         )
         data = _parse_json_lenient(response.text or "")
 
-    for key in ["topic", "title", "hook_headline", "script", "description", "tags"]:
+    for key in ["topic", "title", "hook_headline", "description", "tags", "scenes"]:
         if key not in data or not data[key]:
             raise ValueError(f"LLM response missing required field: {key}")
 
-    word_count = len(str(data["script"]).split())
-    logger.info("Generated script '%s' (%d spoken words)", data["topic"], word_count)
+    scenes = normalize_scenes(data.get("scenes"))
+    # Assemble full narration strictly from the scenes so visuals & voiceover match word-for-word!
+    combined_script = " ".join(s["narration"] for s in scenes if s.get("narration")).strip()
+    if not combined_script:
+        combined_script = str(data.get("script", "")).strip()
+    if not combined_script:
+        raise ValueError("No narration text found in scenes or script.")
+
+    data["script"] = combined_script
+    data["scenes"] = scenes
+    logger.info("Generated real-footage script '%s' (%d words, %d scenes)", data["topic"], len(combined_script.split()), len(scenes))
 
     sources = data.get("sources")
     if not isinstance(sources, list) or not sources:
@@ -318,13 +265,11 @@ Return ONLY valid JSON with keys:
     desc = str(data["description"]).strip()
     existing_hashes = set(w.lower() for w in desc.split() if w.startswith("#"))
     extra_tags = [f"#{str(t).replace(' ', '').lstrip('#')}" for t in data.get("tags", [])]
-    fallback_hashes = ["#Shorts", "#YouTubeShorts", "#MoneyPsychology", "#PricingTraps", "#SmartMoney", "#3DAnimation"]
+    fallback_hashes = ["#Shorts", "#YouTubeShorts", "#MoneyPsychology", "#PricingTraps", "#SmartMoney", "#ConsumerTips"]
     to_add = [h for h in (extra_tags + fallback_hashes) if h.lower() not in existing_hashes]
     if len(existing_hashes) < 12 and to_add:
         desc = f"{desc}\n\n{' '.join(to_add[: 14 - len(existing_hashes)])}"
     data["description"] = desc
-
-    data["scenes"] = normalize_scenes(data.get("scenes"))
 
     if "#shorts" not in data["title"].lower():
         data["title"] = f"{data['title'][:66].strip()} #Shorts"

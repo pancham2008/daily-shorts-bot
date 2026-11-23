@@ -1,4 +1,4 @@
-"""Render a 1080x1920 3D WebGL Short via Remotion + Three.js (--gl=swangle) with sidechain BGM, twist drop & per-scene SFX."""
+"""Render a 1080x1920 Real-Footage Cinema Short via Remotion + Pexels/Pixabay HD clips with word-to-word sync & sidechain BGM/SFX."""
 
 from __future__ import annotations
 
@@ -11,9 +11,10 @@ from typing import Any
 
 import numpy as np
 
+from src.fetch_footage import fetch_scene_clips
 from src.utils import atomic_write_json, get_logger
 
-logger = get_logger("render_3d")
+logger = get_logger("render_cinema")
 
 
 def _probe_duration(audio_path: Path) -> float:
@@ -27,37 +28,47 @@ def _probe_duration(audio_path: Path) -> float:
     return max(3.0, float(out))
 
 
-def sync_scenes_to_sentences(
+def sync_scenes_to_narration(
     scenes: list[dict[str, Any]],
     captions: list[dict[str, Any]],
     duration: float,
 ) -> list[dict[str, Any]]:
-    """Align scene cut timestamps to nearest sentence-ending caption boundaries."""
-    n = max(1, len(scenes))
-    sentence_ends = [
-        float(c["end"])
-        for c in captions
-        if c.get("ends_sentence") or str(c.get("text", "")).strip().endswith((".", "!", "?"))
-    ]
-    sentence_ends = sorted(set(t for t in sentence_ends if 0.8 < t < duration - 0.6))
+    """Map each scene's startSec/endSec directly to the exact spoken words of that scene's narration."""
+    all_words: list[dict[str, Any]] = []
+    for c in captions:
+        for w in c.get("words", []):
+            all_words.append(w)
 
-    cuts: list[float] = [0.0]
-    for i in range(1, n):
-        target = (duration * i) / float(n)
-        prev_cut = cuts[-1]
-        best = target
-        if sentence_ends:
-            nearby = [s for s in sentence_ends if prev_cut + 1.4 <= s <= duration - 1.2 and abs(s - target) <= 2.4]
-            if nearby:
-                best = min(nearby, key=lambda s: abs(s - target))
-        cuts.append(round(best, 3))
-    cuts.append(round(duration, 3))
+    scene_word_counts = [len(str(s.get("narration", "")).split()) for s in scenes]
+    total_scene_words = sum(scene_word_counts)
 
     synced: list[dict[str, Any]] = []
+    if all_words and total_scene_words > 0:
+        total_audio_words = len(all_words)
+        cursor = 0
+        for i, sc in enumerate(scenes):
+            copy_sc = dict(sc)
+            start_t = 0.0 if i == 0 else synced[-1]["endSec"]
+            if i == len(scenes) - 1:
+                end_t = round(duration, 3)
+            else:
+                share = max(1, round((scene_word_counts[i] / float(total_scene_words)) * total_audio_words))
+                end_idx = min(total_audio_words - 1, cursor + share - 1)
+                end_t = round(float(all_words[end_idx]["end"]), 3)
+                end_t = max(start_t + 1.2, min(duration - 1.2, end_t))
+                cursor = min(total_audio_words - 1, end_idx + 1)
+            copy_sc["startSec"] = round(start_t, 3)
+            copy_sc["endSec"] = round(end_t, 3)
+            synced.append(copy_sc)
+        return synced
+
+    # Fallback: proportional split
+    n = max(1, len(scenes))
+    step = duration / float(n)
     for i, sc in enumerate(scenes):
         copy_sc = dict(sc)
-        copy_sc["startSec"] = cuts[i]
-        copy_sc["endSec"] = cuts[i + 1]
+        copy_sc["startSec"] = round(i * step, 3)
+        copy_sc["endSec"] = round(duration if i == n - 1 else (i + 1) * step, 3)
         synced.append(copy_sc)
     return synced
 
@@ -70,12 +81,10 @@ def _add_sfx(buf: np.ndarray, start_sec: float, clip: np.ndarray, sr: int, gain:
 
 
 def build_sfx_wav(duration: float, scenes: list[dict[str, Any]], out_wav: Path, sr: int = 22050) -> Path:
-    """Synthesize legally clean procedural SFX (whoosh, UI pop, cash ding, stamp thud, alert ping, uplift chime)."""
     n = int((duration + 1.0) * sr)
     buf = np.zeros(n, dtype=np.float32)
     rng = np.random.default_rng(2026)
 
-    # 1. Soft air whoosh (transitions)
     wn = int(sr * 0.22)
     wt = np.linspace(0.0, 0.22, wn, endpoint=False, dtype=np.float32)
     whoosh = np.convolve(
@@ -84,27 +93,14 @@ def build_sfx_wav(duration: float, scenes: list[dict[str, Any]], out_wav: Path, 
         mode="same",
     ) * (np.sin(np.pi * wt / 0.22) ** 1.8)
 
-    # 2. Crisp UI pop (hook entrance)
     pn = int(sr * 0.07)
     pt = np.linspace(0.0, 0.07, pn, endpoint=False, dtype=np.float32)
     pop = np.sin(2.0 * np.pi * np.cumsum(260.0 + 480.0 * np.exp(-38.0 * pt)) / float(sr)).astype(np.float32) * np.exp(-30.0 * pt)
 
-    # 3. Metallic cash ding (money/price scenes only)
     cn = int(sr * 0.34)
     ct = np.linspace(0.0, 0.34, cn, endpoint=False, dtype=np.float32)
     cash = (0.55 * np.sin(2.0 * np.pi * 1567.98 * ct) + 0.35 * np.sin(2.0 * np.pi * 2093.0 * ct)).astype(np.float32) * np.exp(-9.5 * ct)
 
-    # 4. Heavy rubber-stamp / padlock thud
-    tn = int(sr * 0.18)
-    tt = np.linspace(0.0, 0.18, tn, endpoint=False, dtype=np.float32)
-    thud = np.sin(2.0 * np.pi * np.cumsum(135.0 * np.exp(-16.0 * tt) + 42.0) / float(sr)).astype(np.float32) * np.exp(-18.0 * tt)
-
-    # 5. Digital alert ping (phone_trap / alarm_clock)
-    an = int(sr * 0.20)
-    at = np.linspace(0.0, 0.20, an, endpoint=False, dtype=np.float32)
-    alert_ping = (0.5 * np.sin(2.0 * np.pi * 987.77 * at) + 0.4 * np.sin(2.0 * np.pi * 1318.5 * at)).astype(np.float32) * np.exp(-14.0 * at)
-
-    # 6. Warm uplifting chime (hero_shield / cta_finale)
     rn = int(sr * 0.42)
     rt = np.linspace(0.0, 0.42, rn, endpoint=False, dtype=np.float32)
     chime = (
@@ -113,30 +109,17 @@ def build_sfx_wav(duration: float, scenes: list[dict[str, Any]], out_wav: Path, 
         + 0.3 * np.sin(2.0 * np.pi * 783.99 * rt)
     ).astype(np.float32) * np.exp(-6.5 * rt)
 
-    # Subtle room-tone ambience bed (-38 dB equivalent)
-    ambience = np.convolve(
-        rng.normal(0.0, 0.008, n).astype(np.float32),
-        np.ones(25, dtype=np.float32) / 25.0,
-        mode="same",
-    )
-    buf += ambience
-
-    _add_sfx(buf, 0.03, pop, sr, 0.52)
+    _add_sfx(buf, 0.03, pop, sr, 0.50)
 
     for i, sc in enumerate(scenes):
-        ts = float(sc.get("startSec", i * (duration / max(1, len(scenes)))))
-        vis = sc.get("visual", "")
+        ts = float(sc.get("startSec", 0.0))
+        overlay = sc.get("overlay_type", "none")
         if i > 0:
-            _add_sfx(buf, max(0.0, ts - 0.07), whoosh, sr, 0.48)
-
-        if vis in ("dynamic_bars", "fee_receipt", "money_drain", "year_stack"):
+            _add_sfx(buf, max(0.0, ts - 0.06), whoosh, sr, 0.42)
+        if overlay in ("price_tag", "receipt_card"):
             _add_sfx(buf, ts + 0.12, cash, sr, 0.30)
-        elif vis in ("contract_stamp", "digital_lock"):
-            _add_sfx(buf, ts + 0.22, thud, sr, 0.65)
-        elif vis in ("phone_trap", "alarm_clock"):
-            _add_sfx(buf, ts + 0.12, alert_ping, sr, 0.32)
-        elif vis in ("hero_shield", "cta_finale"):
-            _add_sfx(buf, ts + 0.10, chime, sr, 0.36)
+        elif overlay == "cta_subscribe":
+            _add_sfx(buf, ts + 0.10, chime, sr, 0.35)
 
     with wave.open(str(out_wav), "wb") as wf:
         wf.setnchannels(1)
@@ -152,7 +135,6 @@ def build_warm_bgm_wav(
     twist_drop_sec: float | None = None,
     sr: int = 22050,
 ) -> Path:
-    """Synthesize legally original royalty-free investigative synth bed with 0.35s dramatic silence drop."""
     n = int((duration + 1.0) * sr)
     t = np.linspace(0.0, n / float(sr), n, endpoint=False, dtype=np.float32)
     beat = 60.0 / 96.0
@@ -194,12 +176,11 @@ def build_warm_bgm_wav(
 
 
 def validate_rendered_video(video_path: Path) -> dict[str, Any]:
-    """Verify rendered MP4 exists, has non-trivial size, valid video+audio streams, and Shorts-compatible duration."""
     if not video_path.exists():
         raise FileNotFoundError(f"Rendered video missing: {video_path}")
     size_bytes = video_path.stat().st_size
     if size_bytes < 50_000:
-        raise ValueError(f"Rendered video is too small ({size_bytes} bytes) — likely corrupt.")
+        raise ValueError(f"Rendered video is too small ({size_bytes} bytes).")
 
     raw = subprocess.check_output(
         [
@@ -218,8 +199,7 @@ def validate_rendered_video(video_path: Path) -> dict[str, Any]:
     if not has_video or not has_audio:
         raise ValueError(f"Rendered video missing stream (video={has_video}, audio={has_audio}).")
     if duration < 5.0 or duration > 61.0:
-        raise ValueError(f"Rendered Short duration out of bounds: {duration:.2f}s (expected 5-60s).")
-
+        raise ValueError(f"Rendered Short duration out of bounds: {duration:.2f}s.")
     return {"size_bytes": size_bytes, "duration": round(duration, 2), "has_video": has_video, "has_audio": has_audio}
 
 
@@ -239,13 +219,21 @@ def render_short_video(
     repo_root = Path(__file__).resolve().parent.parent
     remotion_dir = repo_root / "remotion"
     public_dir = remotion_dir / "public"
+    clips_dir = public_dir / "clips"
     public_dir.mkdir(parents=True, exist_ok=True)
 
     duration = _probe_duration(audio_path)
-    raw_scenes = scenes or [{"visual": "puppet_hook", "env": "city_night", "items": []}]
-    synced_scenes = sync_scenes_to_sentences(raw_scenes, captions, duration)
+    raw_scenes = scenes or [{"narration": "", "video_query": "city street", "overlay_type": "none", "items": []}]
+
+    # 1. Word-to-word scene timing alignment
+    synced_scenes = sync_scenes_to_narration(raw_scenes, captions, duration)
+
+    # 2. Download real HD stock video clips matching EVERY scene's exact visual query
+    synced_scenes = fetch_scene_clips(synced_scenes, clips_dir)
+
     twist_drop_sec = float(synced_scenes[2]["startSec"]) if len(synced_scenes) >= 4 else None
 
+    # 3. Mix Voice + Sidechain-Ducked BGM + Per-Scene SFX
     repo_bgm = repo_root / "bgm.mp3"
     tmp_bgm = None
     if repo_bgm.exists():
@@ -289,6 +277,7 @@ def render_short_video(
         if Path(tmp_sfx.name).exists():
             Path(tmp_sfx.name).unlink(missing_ok=True)
 
+    # 4. Render 1080x1920 Real-Footage Cinema Short via Remotion
     props = {
         "durationSec": duration,
         "audioUrl": "mixed_audio.mp3",
@@ -310,8 +299,8 @@ def render_short_video(
         f"--props={props_file.resolve()}",
         f"--gl={gl_renderer}",
     ]
-    logger.info("Rendering %.1fs 1080x1920 3D WebGL Short via Remotion + Three.js (--gl=%s)...", duration, gl_renderer)
+    logger.info("Rendering %.1fs Real-Footage HD Short via Remotion...", duration)
     subprocess.run(cmd, cwd=str(remotion_dir), check=True)
     meta = validate_rendered_video(output_mp4)
-    logger.info("Validated rendered Short: %.2fs, %.2f MB", meta["duration"], meta["size_bytes"] / (1024 * 1024))
+    logger.info("Validated Short: %.2fs, %.2f MB", meta["duration"], meta["size_bytes"] / (1024 * 1024))
     return output_mp4
