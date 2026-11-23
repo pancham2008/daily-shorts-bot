@@ -1,6 +1,15 @@
 import React from "react";
-import { AbsoluteFill, Audio, staticFile, useCurrentFrame, useVideoConfig, spring } from "remotion";
-import { Scene3D, SceneItem } from "./Scene3D";
+import {
+  AbsoluteFill,
+  Audio,
+  OffthreadVideo,
+  Sequence,
+  staticFile,
+  useCurrentFrame,
+  useVideoConfig,
+  spring,
+  interpolate,
+} from "remotion";
 
 export interface WordTiming {
   word: string;
@@ -17,30 +26,78 @@ export interface CaptionChunk {
   ends_sentence?: boolean;
 }
 
+export interface RealSceneItem {
+  scene_number?: number;
+  narration?: string;
+  video_query?: string;
+  videoSrc?: string;
+  overlay_type?: string;
+  camera?: string;
+  items?: string[][];
+  startSec?: number;
+  endSec?: number;
+}
+
 export interface ShortProps {
   durationSec: number;
   audioUrl: string;
   hookHeadline: string;
   brandTag: string;
-  scenes: SceneItem[];
+  scenes: RealSceneItem[];
   captions: CaptionChunk[];
 }
 
-const ENV_GRADIENTS: Record<string, string> = {
-  store: "radial-gradient(circle at 50% 35%, #1e293b 0%, #0f172a 55%, #020617 100%)",
-  apartment: "radial-gradient(circle at 50% 35%, #2e1f47 0%, #111827 58%, #030712 100%)",
-  city_night: "radial-gradient(circle at 50% 30%, #1d3566 0%, #0b1120 60%, #020617 100%)",
-};
+const SceneFootageLayer: React.FC<{ scene: RealSceneItem; durationFrames: number }> = ({
+  scene,
+  durationFrames,
+}) => {
+  const localFrame = useCurrentFrame();
+  const cam = scene.camera || "zoom_in";
 
-function formatDisplayVal(raw: string): string {
-  const s = String(raw || "").trim();
-  if (/^[+-]?\d[\d,]*(?:\.\d+)?$/.test(s)) {
-    const sign = s.startsWith("+") || s.startsWith("-") ? s[0] : "";
-    const digits = sign ? s.slice(1) : s;
-    return `${sign}$${digits}`;
-  }
-  return s;
-}
+  const scale =
+    cam === "zoom_out"
+      ? interpolate(localFrame, [0, Math.max(1, durationFrames)], [1.1, 1.01], { extrapolateRight: "clamp" })
+      : interpolate(localFrame, [0, Math.max(1, durationFrames)], [1.01, 1.1], { extrapolateRight: "clamp" });
+
+  const tx =
+    cam === "pan_right"
+      ? interpolate(localFrame, [0, Math.max(1, durationFrames)], [-18, 18], { extrapolateRight: "clamp" })
+      : cam === "pan_left"
+        ? interpolate(localFrame, [0, Math.max(1, durationFrames)], [18, -18], { extrapolateRight: "clamp" })
+        : 0;
+
+  return (
+    <AbsoluteFill style={{ backgroundColor: "#090d16", overflow: "hidden" }}>
+      {scene.videoSrc ? (
+        <OffthreadVideo
+          src={staticFile(scene.videoSrc)}
+          muted
+          style={{
+            width: "100%",
+            height: "100%",
+            objectFit: "cover",
+            transform: `scale(${scale}) translateX(${tx}px)`,
+            filter: "contrast(1.08) saturate(1.12) brightness(0.86)",
+          }}
+        />
+      ) : (
+        <AbsoluteFill
+          style={{
+            background: "radial-gradient(circle at 50% 35%, #1e293b 0%, #0f172a 60%, #020617 100%)",
+          }}
+        />
+      )}
+
+      {/* Cinematic top & bottom gradient scrim so captions & price cards always pop cleanly */}
+      <AbsoluteFill
+        style={{
+          background:
+            "linear-gradient(180deg, rgba(2,6,23,0.62) 0%, rgba(2,6,23,0.10) 32%, rgba(2,6,23,0.18) 62%, rgba(2,6,23,0.82) 100%)",
+        }}
+      />
+    </AbsoluteFill>
+  );
+};
 
 export const MoneyTrapShort3D: React.FC<ShortProps> = ({
   audioUrl,
@@ -53,73 +110,79 @@ export const MoneyTrapShort3D: React.FC<ShortProps> = ({
   const { fps, durationInFrames } = useVideoConfig();
   const t = frame / fps;
 
-  const safeScenes = scenes && scenes.length > 0 ? scenes : [{ visual: "puppet_hook", env: "city_night", items: [] }];
+  const safeScenes = scenes && scenes.length > 0 ? scenes : [{ overlay_type: "none", items: [], startSec: 0, endSec: durationInFrames / fps }];
 
-  // Sentence-synced scene lookup (falls back cleanly to equal duration split)
-  let sceneIdx = 0;
-  let localFrame = frame;
-  const hasSyncedBounds = safeScenes.every(
-    (s) => typeof s.startSec === "number" && typeof s.endSec === "number"
-  );
-
-  if (hasSyncedBounds) {
-    const found = safeScenes.findIndex((s, i) => {
-      const start = s.startSec ?? 0;
-      const end = s.endSec ?? 9999;
-      return i === safeScenes.length - 1 ? t >= start : t >= start && t < end;
-    });
-    sceneIdx = found >= 0 ? found : safeScenes.length - 1;
-    localFrame = Math.max(0, Math.floor((t - (safeScenes[sceneIdx].startSec ?? 0)) * fps));
-  } else {
-    const framesPerScene = Math.max(1, durationInFrames / safeScenes.length);
-    sceneIdx = Math.min(safeScenes.length - 1, Math.floor(frame / framesPerScene));
-    localFrame = Math.floor(frame - sceneIdx * framesPerScene);
-  }
-
+  // Determine active scene for overlays
+  let sceneIdx = safeScenes.findIndex((s, i) => {
+    const start = s.startSec ?? (i * (durationInFrames / fps)) / safeScenes.length;
+    const end = s.endSec ?? ((i + 1) * (durationInFrames / fps)) / safeScenes.length;
+    return i === safeScenes.length - 1 ? t >= start : t >= start && t < end;
+  });
+  if (sceneIdx < 0) sceneIdx = safeScenes.length - 1;
   const curScene = safeScenes[sceneIdx];
+  const sceneStartFrame = Math.floor((curScene.startSec ?? 0) * fps);
+  const localFrame = Math.max(0, frame - sceneStartFrame);
+
   const activeCap = captions.find((c) => t >= c.start && t <= c.end + 0.14);
   const capSpring = activeCap
     ? spring({ frame: Math.max(0, Math.floor((t - activeCap.start) * fps)), fps, config: { damping: 14, stiffness: 230 } })
     : 0;
 
-  const bg = ENV_GRADIENTS[curScene.env || "city_night"] || ENV_GRADIENTS.city_night;
   const showPriceCard =
-    curScene.visual === "dynamic_bars" && Array.isArray(curScene.items) && curScene.items.length >= 2;
-  const isCtaFinale = curScene.visual === "cta_finale";
+    (curScene.overlay_type === "price_tag" || curScene.overlay_type === "receipt_card") &&
+    Array.isArray(curScene.items) &&
+    curScene.items.length >= 2;
+  const cardSpring = showPriceCard
+    ? spring({ frame: localFrame, fps, config: { damping: 13, stiffness: 170 } })
+    : 0;
+
+  const isCtaFinale = curScene.overlay_type === "cta_subscribe";
   const ctaSpring = isCtaFinale
     ? spring({ frame: localFrame, fps, config: { damping: 11, stiffness: 160 } })
     : 0;
 
   return (
-    <AbsoluteFill style={{ background: bg, fontFamily: "DejaVu Sans, Arial, sans-serif", overflow: "hidden" }}>
+    <AbsoluteFill style={{ backgroundColor: "#020617", fontFamily: "DejaVu Sans, Arial, sans-serif", overflow: "hidden" }}>
       {audioUrl ? <Audio src={audioUrl.startsWith("http") ? audioUrl : staticFile(audioUrl)} /> : null}
 
-      {/* Full-Screen Live Three.js 3D Stage */}
-      <Scene3D scene={curScene} localFrame={localFrame} />
+      {/* Full-Screen Word-to-Word Matched Real HD Stock Video Sequences */}
+      {safeScenes.map((sc, i) => {
+        const startF = Math.max(0, Math.floor((sc.startSec ?? 0) * fps));
+        const endF =
+          i === safeScenes.length - 1
+            ? durationInFrames
+            : Math.min(durationInFrames, Math.max(startF + 1, Math.floor((sc.endSec ?? (durationInFrames / fps)) * fps)));
+        const durF = Math.max(1, endF - startF);
+        return (
+          <Sequence key={i} from={startF} durationInFrames={durF}>
+            <SceneFootageLayer scene={sc} durationFrames={durF} />
+          </Sequence>
+        );
+      })}
 
-      {/* Opening 2.5s High-Impact Hook Pill */}
-      {t <= 2.5 && hookHeadline ? (
+      {/* Opening 2.6s High-Impact Red Hook Banner */}
+      {t <= 2.6 && hookHeadline ? (
         <div
           style={{
             position: "absolute",
-            top: 145,
-            left: 70,
-            right: 70,
+            top: 140,
+            left: 64,
+            right: 64,
             display: "flex",
             justifyContent: "center",
           }}
         >
           <div
             style={{
-              backgroundColor: "#dc2626",
+              backgroundColor: "rgba(220, 38, 38, 0.94)",
               color: "#ffffff",
-              padding: "18px 34px",
+              padding: "18px 32px",
               borderRadius: 18,
-              fontSize: 44,
+              fontSize: 42,
               fontWeight: 900,
               textAlign: "center",
-              letterSpacing: 1,
-              boxShadow: "0 14px 36px rgba(220, 38, 38, 0.5)",
+              letterSpacing: 0.8,
+              boxShadow: "0 14px 36px rgba(0, 0, 0, 0.55)",
               border: "4px solid #faf7f0",
             }}
           >
@@ -128,21 +191,34 @@ export const MoneyTrapShort3D: React.FC<ShortProps> = ({
         </div>
       ) : null}
 
-      {/* Glassmorphic Dynamic Price Breakdown Overlay ONLY for Proportional Bars */}
+      {/* Real Topic-Accurate Glassmorphic Price / Receipt Card (Zero Fake Placeholders!) */}
       {showPriceCard ? (
         <div
           style={{
             position: "absolute",
-            top: 265,
-            left: 110,
-            right: 110,
-            background: "rgba(15, 23, 42, 0.82)",
-            border: "2px solid rgba(248, 250, 252, 0.25)",
+            top: 300,
+            left: 95,
+            right: 95,
+            background: "rgba(15, 23, 42, 0.86)",
+            border: "3px solid rgba(251, 191, 36, 0.75)",
             borderRadius: 24,
-            padding: "22px 32px",
-            boxShadow: "0 20px 50px rgba(0,0,0,0.45)",
+            padding: "24px 32px",
+            boxShadow: "0 20px 55px rgba(0,0,0,0.6)",
+            transform: `translateY(${(1 - cardSpring) * 30}px) scale(${0.92 + cardSpring * 0.08})`,
           }}
         >
+          <div
+            style={{
+              color: "#fbbf24",
+              fontSize: 26,
+              fontWeight: 900,
+              letterSpacing: 2,
+              marginBottom: 14,
+              textAlign: "center",
+            }}
+          >
+            {curScene.overlay_type === "receipt_card" ? "THE REAL RECEIPT" : "PRICE BREAKDOWN"}
+          </div>
           {curScene.items!.slice(0, 3).map((row, idx) => (
             <div
               key={idx}
@@ -151,30 +227,28 @@ export const MoneyTrapShort3D: React.FC<ShortProps> = ({
                 justifyContent: "space-between",
                 alignItems: "center",
                 padding: "12px 16px",
-                marginBottom: idx < 2 ? 10 : 0,
+                marginBottom: idx < curScene.items!.length - 1 ? 10 : 0,
                 borderRadius: 12,
-                background: idx === 1 ? "rgba(220, 38, 38, 0.28)" : "transparent",
+                background: idx === 1 ? "rgba(220, 38, 38, 0.32)" : "rgba(255, 255, 255, 0.06)",
                 border: idx === 1 ? "2px solid #ef4444" : "none",
-                color: idx === 1 ? "#fca5a5" : "#f8fafc",
+                color: idx === 1 ? "#fecaca" : "#f8fafc",
                 fontSize: 38,
                 fontWeight: 800,
               }}
             >
               <span>{String(row[0] || "").toUpperCase()}</span>
-              <span style={{ color: idx === 1 ? "#ef4444" : "#fbbf24" }}>
-                {formatDisplayVal(String(row[1] || ""))}
-              </span>
+              <span style={{ color: idx === 1 ? "#f87171" : "#fbbf24" }}>{String(row[1] || "")}</span>
             </div>
           ))}
         </div>
       ) : null}
 
-      {/* 3D Subscribe + YES/NO Comment CTA Finale Callout */}
+      {/* Final Scene: Crisp Subscribe + YES/NO Comment Callout over Real Footage */}
       {isCtaFinale ? (
         <div
           style={{
             position: "absolute",
-            top: 230,
+            top: 250,
             left: 80,
             right: 80,
             display: "flex",
@@ -194,7 +268,7 @@ export const MoneyTrapShort3D: React.FC<ShortProps> = ({
               fontWeight: 900,
               letterSpacing: 1.5,
               border: "4px solid #fef08a",
-              boxShadow: "0 16px 40px rgba(220, 38, 38, 0.55)",
+              boxShadow: "0 16px 40px rgba(0, 0, 0, 0.65)",
             }}
           >
             SUBSCRIBE {brandTag ? `• ${brandTag}` : ""}
@@ -209,19 +283,21 @@ export const MoneyTrapShort3D: React.FC<ShortProps> = ({
                 fontSize: 34,
                 fontWeight: 900,
                 border: "3px solid #dcfce7",
+                boxShadow: "0 10px 25px rgba(0,0,0,0.5)",
               }}
             >
               COMMENT: YES
             </div>
             <div
               style={{
-                backgroundColor: "#1e293b",
+                backgroundColor: "rgba(15, 23, 42, 0.92)",
                 color: "#f8fafc",
                 padding: "12px 34px",
                 borderRadius: 14,
                 fontSize: 34,
                 fontWeight: 900,
                 border: "3px solid #94a3b8",
+                boxShadow: "0 10px 25px rgba(0,0,0,0.5)",
               }}
             >
               OR NO
@@ -230,12 +306,12 @@ export const MoneyTrapShort3D: React.FC<ShortProps> = ({
         </div>
       ) : null}
 
-      {/* Signature Torn-Paper RED Karaoke Captions */}
+      {/* Signature High-Contrast Karaoke Captions */}
       {activeCap ? (
         <div
           style={{
             position: "absolute",
-            bottom: 420,
+            bottom: 390,
             left: 50,
             right: 50,
             display: "flex",
@@ -246,13 +322,13 @@ export const MoneyTrapShort3D: React.FC<ShortProps> = ({
           <div
             style={{
               backgroundColor: "#faf7f0",
-              padding: "22px 42px",
-              borderRadius: 12,
-              boxShadow: "0 14px 32px rgba(0,0,0,0.55)",
+              padding: "20px 38px",
+              borderRadius: 14,
+              boxShadow: "0 14px 36px rgba(0,0,0,0.65)",
               display: "flex",
               flexWrap: "wrap",
               justifyContent: "center",
-              gap: 18,
+              gap: 16,
               maxWidth: 960,
             }}
           >
@@ -266,10 +342,10 @@ export const MoneyTrapShort3D: React.FC<ShortProps> = ({
                 <span
                   key={idx}
                   style={{
-                    fontSize: isMoney && isActive ? 70 : 64,
+                    fontSize: isMoney && isActive ? 70 : 62,
                     fontWeight: 900,
                     color: isActive ? (isMoney ? "#b91c1c" : "#dc2626") : isMoney ? "#92400e" : "#1c1917",
-                    letterSpacing: 1,
+                    letterSpacing: 0.8,
                     textDecoration: isMoney && isActive ? "underline" : "none",
                   }}
                 >
@@ -281,7 +357,7 @@ export const MoneyTrapShort3D: React.FC<ShortProps> = ({
         </div>
       ) : null}
 
-      {/* Sleek Top Progress Bar */}
+      {/* Top Progress Bar */}
       <div
         style={{
           position: "absolute",

@@ -5,24 +5,23 @@ import { MoneyTrapShort3D, ShortProps } from "./MoneyTrapShort3D";
 const defaultProps: ShortProps = {
   durationSec: 40,
   audioUrl: "",
-  hookHeadline: "HIDDEN MONEY TRAP",
+  hookHeadline: "THE $5 LATTE TRAP",
   brandTag: "@PanchamDocs",
   scenes: [
-    { visual: "puppet_hook", env: "store", camera: "zoom_in", items: [], startSec: 0, endSec: 8 },
-    { visual: "phone_trap", env: "apartment", camera: "pan_right", items: [["DEAL", "$19"], ["AUTO-RENEW", "ON"], ["HIDDEN FEE", "+$11"]], startSec: 8, endSec: 18 },
-    { visual: "dynamic_bars", env: "city_night", camera: "zoom_in", items: [["LISTED", "$19"], ["FEE", "+$11"], ["TOTAL", "$30"]], startSec: 18, endSec: 30 },
-    { visual: "cta_finale", env: "city_night", camera: "zoom_out", items: [], startSec: 30, endSec: 40 },
+    { narration: "That $5 latte actually costs $7.25.", video_query: "barista pouring latte coffee cup", overlay_type: "none", camera: "zoom_in", items: [], startSec: 0, endSec: 20 },
+    { narration: "Comment YES or NO below!", video_query: "person drinking coffee cafe", overlay_type: "cta_subscribe", camera: "zoom_out", items: [], startSec: 20, endSec: 40 },
   ],
   captions: [
     {
-      text: "THE $30 TRAP.",
+      text: "THE $5 LATTE TRAP.",
       start: 0,
       end: 2,
       ends_sentence: true,
       words: [
-        { word: "THE", start: 0, end: 0.6 },
-        { word: "$30", start: 0.6, end: 1.3, emphasis: true },
-        { word: "TRAP.", start: 1.3, end: 2.0, emphasis: true },
+        { word: "THE", start: 0, end: 0.5 },
+        { word: "$5", start: 0.5, end: 1.0, emphasis: true },
+        { word: "LATTE", start: 1.0, end: 1.5 },
+        { word: "TRAP.", start: 1.5, end: 2.0, emphasis: true },
       ],
     },
   ],
