@@ -1,12 +1,14 @@
 {
   "iteration": 0,
   "do_rules": [
-    "Open with a shocking US dollar number or relatable checkout moment in the first 2 seconds.",
-    "End with a spoken Yes/No debate question and quick Subscribe CTA."
+    "Open with an exact dollar hook in the first 2 seconds.",
+    "Include concrete USA consumer price math and a clear YES/NO comment prompt."
   ],
   "avoid_rules": [
-    "Avoid slow textbook definitions or abstract intros."
+    "Never use generic intros like 'Hey guys' or 'In this video'.",
+    "Avoid repeating the same 3D chart visual across multiple scenes."
   ],
-  "next_experiment": "Test a jaw-dropping everyday hidden fee receipt breakdown.",
-  "last_critique": "Initial baseline strategy."
+  "next_experiment": "Test contrasting price-shock hook vs brand-expose hook on tech_app_dark_pattern.",
+  "last_critique": "",
+  "updated_at": ""
 }

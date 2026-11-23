@@ -3,24 +3,30 @@
   "custom_niche": "",
   "language": "English",
   "voice": "en-US-AndrewMultilingualNeural",
-  "voice_rate": "+9%",
+  "voice_rate": "+6%",
   "voice_pitch": "+0Hz",
   "privacy_status": "public",
+  "unlisted_wait_minutes": 12,
   "category_id": "27",
   "made_for_kids": false,
   "gemini_model": "gemini-2.5-flash",
+  "comment_moderation": {
+    "enabled": true,
+    "max_replies_per_run": 8
+  },
   "video": {
     "width": 1080,
     "height": 1920,
-    "fps": 24,
+    "fps": 30,
     "max_words_per_caption": 3,
     "brand_tag": "@PanchamDocs",
-    "bgm_volume": 0.16
+    "bgm_volume": 0.16,
+    "gl_renderer": "swangle"
   },
   "presets": {
     "money_traps": {
       "badge": "HIDDEN MONEY TRAP",
-      "niche_prompt": "USA & global everyday money traps, behavioral economics, retail/app dark patterns, airline/hotel junk fees, and subscription tricks told as a gripping 45-second micro-story. Start with a relatable real-life dollar moment, expose the hidden psychological twist with concrete US dollar math, and end with a sharp 1-sentence takeaway. 105 to 130 punchy spoken words.",
+      "niche_prompt": "USA & global everyday money traps, behavioral economics, retail/app dark patterns, airline/hotel junk fees, and subscription tricks told as a gripping 45-second micro-story. Start with a relatable real-life dollar moment, expose the hidden psychological twist with concrete US dollar math, and end with a sharp takeaway and YES/NO comment question. 115 to 140 punchy spoken words.",
       "default_tags": [
         "Shorts",
         "YouTubeShorts",
@@ -31,7 +37,7 @@
         "PersonalFinance",
         "SmartMoney",
         "HiddenFees",
-        "2DAnimation"
+        "3DAnimation"
       ]
     }
   }
