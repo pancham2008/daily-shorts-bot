@@ -1,4 +1,4 @@
-"""Render a 1080x1920 Real-Footage Cinema Short via Remotion + Pexels/Pixabay HD clips with word-to-word sync & sidechain BGM/SFX."""
+"""Render a 1080x1920 Modern Paper-Cutout Marionette Short via Remotion with word-to-word sync & cinematic BGM/SFX."""
 
 from __future__ import annotations
 
@@ -11,10 +11,9 @@ from typing import Any
 
 import numpy as np
 
-from src.fetch_footage import fetch_scene_clips
 from src.utils import atomic_write_json, get_logger
 
-logger = get_logger("render_cinema")
+logger = get_logger("render_marionette")
 
 
 def _probe_duration(audio_path: Path) -> float:
@@ -33,7 +32,6 @@ def sync_scenes_to_narration(
     captions: list[dict[str, Any]],
     duration: float,
 ) -> list[dict[str, Any]]:
-    """Map each scene's startSec/endSec directly to the exact spoken words of that scene's narration."""
     all_words: list[dict[str, Any]] = []
     for c in captions:
         for w in c.get("words", []):
@@ -62,7 +60,6 @@ def sync_scenes_to_narration(
             synced.append(copy_sc)
         return synced
 
-    # Fallback: proportional split
     n = max(1, len(scenes))
     step = duration / float(n)
     for i, sc in enumerate(scenes):
@@ -85,41 +82,39 @@ def build_sfx_wav(duration: float, scenes: list[dict[str, Any]], out_wav: Path, 
     buf = np.zeros(n, dtype=np.float32)
     rng = np.random.default_rng(2026)
 
-    wn = int(sr * 0.22)
-    wt = np.linspace(0.0, 0.22, wn, endpoint=False, dtype=np.float32)
+    # Soft storybook whoosh
+    wn = int(sr * 0.24)
+    wt = np.linspace(0.0, 0.24, wn, endpoint=False, dtype=np.float32)
     whoosh = np.convolve(
         rng.normal(0.0, 1.0, wn).astype(np.float32),
         np.ones(15, dtype=np.float32) / 15.0,
         mode="same",
-    ) * (np.sin(np.pi * wt / 0.22) ** 1.8)
+    ) * (np.sin(np.pi * wt / 0.24) ** 1.8)
 
-    pn = int(sr * 0.07)
-    pt = np.linspace(0.0, 0.07, pn, endpoint=False, dtype=np.float32)
-    pop = np.sin(2.0 * np.pi * np.cumsum(260.0 + 480.0 * np.exp(-38.0 * pt)) / float(sr)).astype(np.float32) * np.exp(-30.0 * pt)
+    # Golden chime bell (exact @thelostpuranas storytelling punctuation!)
+    bn = int(sr * 0.55)
+    bt = np.linspace(0.0, 0.55, bn, endpoint=False, dtype=np.float32)
+    bell = (
+        0.5 * np.sin(2.0 * np.pi * 880.0 * bt)
+        + 0.3 * np.sin(2.0 * np.pi * 1318.5 * bt)
+        + 0.2 * np.sin(2.0 * np.pi * 1760.0 * bt)
+    ).astype(np.float32) * np.exp(-5.5 * bt)
 
-    cn = int(sr * 0.34)
-    ct = np.linspace(0.0, 0.34, cn, endpoint=False, dtype=np.float32)
-    cash = (0.55 * np.sin(2.0 * np.pi * 1567.98 * ct) + 0.35 * np.sin(2.0 * np.pi * 2093.0 * ct)).astype(np.float32) * np.exp(-9.5 * ct)
+    # Heavy vault door slam thud
+    sn = int(sr * 0.28)
+    st = np.linspace(0.0, 0.28, sn, endpoint=False, dtype=np.float32)
+    slam = np.sin(2.0 * np.pi * np.cumsum(110.0 * np.exp(-14.0 * st) + 38.0) / float(sr)).astype(np.float32) * np.exp(-12.0 * st)
 
-    rn = int(sr * 0.42)
-    rt = np.linspace(0.0, 0.42, rn, endpoint=False, dtype=np.float32)
-    chime = (
-        0.4 * np.sin(2.0 * np.pi * 523.25 * rt)
-        + 0.35 * np.sin(2.0 * np.pi * 659.25 * rt)
-        + 0.3 * np.sin(2.0 * np.pi * 783.99 * rt)
-    ).astype(np.float32) * np.exp(-6.5 * rt)
-
-    _add_sfx(buf, 0.03, pop, sr, 0.50)
-
+    _add_sfx(buf, 0.05, bell, sr, 0.38)
     for i, sc in enumerate(scenes):
         ts = float(sc.get("startSec", 0.0))
-        overlay = sc.get("overlay_type", "none")
+        stype = sc.get("scene_type", "")
         if i > 0:
-            _add_sfx(buf, max(0.0, ts - 0.06), whoosh, sr, 0.42)
-        if overlay in ("price_tag", "receipt_card"):
-            _add_sfx(buf, ts + 0.12, cash, sr, 0.30)
-        elif overlay == "cta_subscribe":
-            _add_sfx(buf, ts + 0.10, chime, sr, 0.35)
+            _add_sfx(buf, max(0.0, ts - 0.06), whoosh, sr, 0.38)
+        if stype in ("gate_slam_trap", "puppet_fall_curse"):
+            _add_sfx(buf, ts + 0.30, slam, sr, 0.72)
+        elif stype in ("golden_gate_open", "receipt_reveal", "cta_finale"):
+            _add_sfx(buf, ts + 0.12, bell, sr, 0.34)
 
     with wave.open(str(out_wav), "wb") as wf:
         wf.setnchannels(1)
@@ -137,7 +132,7 @@ def build_warm_bgm_wav(
 ) -> Path:
     n = int((duration + 1.0) * sr)
     t = np.linspace(0.0, n / float(sr), n, endpoint=False, dtype=np.float32)
-    beat = 60.0 / 96.0
+    beat = 60.0 / 88.0
     chords = [
         (73.42, [220.0, 261.63, 329.63]),
         (65.41, [196.0, 246.94, 293.66]),
@@ -150,9 +145,9 @@ def build_warm_bgm_wav(
         m = c_idx == ci
         if np.any(m):
             tm = t[m]
-            sub[m] = 0.50 * np.sin(2.0 * np.pi * bf * tm) * np.exp(-2.4 * ((tm % (beat * 2.0)) / (beat * 2.0)))
-            pad[m] = sum(0.16 * np.sin(2.0 * np.pi * f * tm) for f in notes) * (0.7 + 0.3 * np.sin(np.pi * tm))
-    mix = np.convolve(sub + pad * 0.55, np.ones(11, dtype=np.float32) / 11.0, mode="same")
+            sub[m] = 0.48 * np.sin(2.0 * np.pi * bf * tm) * np.exp(-2.2 * ((tm % (beat * 2.0)) / (beat * 2.0)))
+            pad[m] = sum(0.18 * np.sin(2.0 * np.pi * f * tm) for f in notes) * (0.7 + 0.3 * np.sin(np.pi * tm))
+    mix = np.convolve(sub + pad * 0.60, np.ones(11, dtype=np.float32) / 11.0, mode="same")
 
     if twist_drop_sec is not None and 2.0 < twist_drop_sec < duration - 2.0:
         d_start = int(max(0.0, twist_drop_sec - 0.35) * sr)
@@ -181,7 +176,6 @@ def validate_rendered_video(video_path: Path) -> dict[str, Any]:
     size_bytes = video_path.stat().st_size
     if size_bytes < 50_000:
         raise ValueError(f"Rendered video is too small ({size_bytes} bytes).")
-
     raw = subprocess.check_output(
         [
             "ffprobe", "-v", "error",
@@ -195,7 +189,6 @@ def validate_rendered_video(video_path: Path) -> dict[str, Any]:
     has_video = any(s.get("codec_type") == "video" for s in streams)
     has_audio = any(s.get("codec_type") == "audio" for s in streams)
     duration = float(info.get("format", {}).get("duration", 0.0))
-
     if not has_video or not has_audio:
         raise ValueError(f"Rendered video missing stream (video={has_video}, audio={has_audio}).")
     if duration < 5.0 or duration > 61.0:
@@ -219,21 +212,13 @@ def render_short_video(
     repo_root = Path(__file__).resolve().parent.parent
     remotion_dir = repo_root / "remotion"
     public_dir = remotion_dir / "public"
-    clips_dir = public_dir / "clips"
     public_dir.mkdir(parents=True, exist_ok=True)
 
     duration = _probe_duration(audio_path)
-    raw_scenes = scenes or [{"narration": "", "video_query": "city street", "overlay_type": "none", "items": []}]
-
-    # 1. Word-to-word scene timing alignment
+    raw_scenes = scenes or [{"scene_type": "hero_closeup", "setting": "bank_street", "items": []}]
     synced_scenes = sync_scenes_to_narration(raw_scenes, captions, duration)
-
-    # 2. Download real HD stock video clips matching EVERY scene's exact visual query
-    synced_scenes = fetch_scene_clips(synced_scenes, clips_dir)
-
     twist_drop_sec = float(synced_scenes[2]["startSec"]) if len(synced_scenes) >= 4 else None
 
-    # 3. Mix Voice + Sidechain-Ducked BGM + Per-Scene SFX
     repo_bgm = repo_root / "bgm.mp3"
     tmp_bgm = None
     if repo_bgm.exists():
@@ -277,7 +262,6 @@ def render_short_video(
         if Path(tmp_sfx.name).exists():
             Path(tmp_sfx.name).unlink(missing_ok=True)
 
-    # 4. Render 1080x1920 Real-Footage Cinema Short via Remotion
     props = {
         "durationSec": duration,
         "audioUrl": "mixed_audio.mp3",
@@ -299,7 +283,7 @@ def render_short_video(
         f"--props={props_file.resolve()}",
         f"--gl={gl_renderer}",
     ]
-    logger.info("Rendering %.1fs Real-Footage HD Short via Remotion...", duration)
+    logger.info("Rendering %.1fs Modern Marionette Paper-Cutout Short via Remotion...", duration)
     subprocess.run(cmd, cwd=str(remotion_dir), check=True)
     meta = validate_rendered_video(output_mp4)
     logger.info("Validated Short: %.2fs, %.2f MB", meta["duration"], meta["size_bytes"] / (1024 * 1024))

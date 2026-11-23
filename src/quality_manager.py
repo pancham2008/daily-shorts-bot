@@ -48,7 +48,7 @@ def _technical_audit(
     meta: dict[str, Any],
     scenes: list[dict[str, Any]],
     captions: list[dict[str, Any]],
-    require_real_footage: bool = True,
+    require_real_footage: bool = False,
 ) -> tuple[list[str], dict[str, Any]]:
     """Run hard automated quality checks. Returns (critical_failures, metrics_dict)."""
     failures: list[str] = []
@@ -239,7 +239,7 @@ def review_rendered_short(
     scenes: list[dict[str, Any]],
     captions: list[dict[str, Any]],
     min_score: float = 7.5,
-    require_real_footage: bool = True,
+    require_real_footage: bool = False,
 ) -> dict[str, Any]:
     """Complete Quality Manager Gate: technical audit + frame extraction + AI Creative Director verdict."""
     critical_failures, metrics = _technical_audit(
