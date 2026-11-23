@@ -9,6 +9,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from src.analyze_performance import analyze_channel_performance, load_history, save_history
+from src.channel_ceo_agent import run_ceo_channel_audit
 from src.fetch_trending import fetch_trending_headlines
 from src.generate_script import generate_short_script, load_used_topics, save_used_topic
 from src.generate_voice import generate_voiceover
@@ -38,6 +39,7 @@ def main() -> None:
     report_path = root / "performance_report.json"
     strategy_path = root / "strategy_memory.json"
     replied_path = root / "replied_comments.json"
+    ceo_log_path = root / "ceo_decisions.json"
     out_dir = root / "output"
     out_dir.mkdir(parents=True, exist_ok=True)
 
@@ -72,6 +74,19 @@ def main() -> None:
         chosen_type = strategy["chosen_type"]
         chosen_hook = strategy["chosen_hook"]
         part2_target = strategy["part2_target"]
+        stage = "ceo_audit"
+        logger.info("[2b/9] AI Channel CEO Agent auditing past Shorts (Keep / Rescue / Private-or-Delete)...")
+        live_hist = load_history(history_path)
+        ceo_result = run_ceo_channel_audit(
+            videos=live_hist,
+            decisions_path=ceo_log_path,
+            ceo_config=config.get("ceo_agent", {}),
+            dry_run=args.dry_run,
+        )
+        if ceo_result["actions"] and not args.dry_run:
+            save_history(history_path, live_hist)
+        logger.info("CEO Summary: %s", ceo_result["summary"])
+
         logger.info(
             "Selected Type=%s | Hook=%s | Part-2=%s",
             chosen_type,
@@ -252,7 +267,7 @@ def main() -> None:
         logger.info("[9/9] Sending optional Telegram digest...")
         send_telegram_report(
             title=f"[QC {last_verdict.get('score')}/10] {approved_meta['title']}",
-            topic=f"[{chosen_type}] {approved_meta['topic']}",
+            topic=f"[{chosen_type}] {approved_meta['topic']} | {ceo_result['summary']}",
             url=result.get("url", ""),
             hook_style=chosen_hook,
             is_part2=bool(part2_target),

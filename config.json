@@ -40,5 +40,17 @@
         "3DAnimation"
       ]
     }
+  },
+  "quality_manager": {
+    "max_attempts": 3,
+    "min_score": 7.5
+  },
+  "ceo_agent": {
+    "enabled": true,
+    "rescue_after_days": 7,
+    "flop_after_days": 14,
+    "min_views_threshold": 100,
+    "flop_action": "private",
+    "max_actions_per_run": 3
   }
 }
