@@ -24,11 +24,11 @@ VIDEO_TYPES = {
 }
 
 HOOK_STYLES = {
-    "shock_revelation": "Open with a jaw-dropping 'WAIT, WHAT?!' shock fact that makes viewers freeze mid-scroll.",
-    "dollar_shock": "Open with a shocking exact US dollar amount the viewer is silently losing without realizing it.",
-    "brand_expose": "Open by calling out a sneaky everyday pricing pattern Americans see every week.",
-    "urgent_warning": "Open with an urgent 'STOP doing this before you lose money' warning.",
-    "paradox_question": "Open with a wild counterintuitive question that forces the viewer to stay for the answer.",
+    "moment_of_crisis": "Drop straight into the exact second everything went wrong (e.g., 'At 17,000 feet, the cockpit window blew out').",
+    "impossible_number": "Open with one mind-blowing real-world number or duration (e.g., '438 days lost at sea with zero food').",
+    "unsolved_question": "Open with a chilling real mystery that still baffles experts today.",
+    "secret_mechanism": "Open by revealing one tiny overlooked detail (a 2-inch bolt, a 3-second pause) that changed everything.",
+    "ticking_clock": "Open with an exact time and place right before an impossible heist, escape, or miracle unfolded.",
 }
 
 DEFAULT_STRATEGY: dict[str, Any] = {

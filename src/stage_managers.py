@@ -33,7 +33,7 @@ def _groq_json(prompt: str, max_tokens: int = 900, tag: str = "board") -> dict[s
     api_key = os.environ.get("GEMINI_API_KEY", "").strip()
     if not api_key.startswith("gsk_"):
         return None
-    for model in ("openai/gpt-oss-120b", "llama-3.1-8b-instant"):
+    for model in ("openai/gpt-oss-120b", "openai/gpt-oss-20b"):
         payload = json.dumps(
             {
                 "model": model,
@@ -42,7 +42,8 @@ def _groq_json(prompt: str, max_tokens: int = 900, tag: str = "board") -> dict[s
                     {"role": "user", "content": prompt},
                 ],
                 "temperature": 0.2,
-                "max_tokens": max_tokens,
+                "max_tokens": max(2000, max_tokens),
+                "reasoning_effort": "low",
             }
         ).encode("utf-8")
         req = urllib.request.Request(
@@ -107,8 +108,8 @@ Return ONLY JSON: {{"approved": true/false, "score": 1.0-10.0, "summary": "...",
 
 def review_scenes_stage(scenes: list[dict[str, Any]], min_score: float = 8.8) -> dict[str, Any]:
     fixes: list[str] = []
-    if not scenes or len(scenes) < 6:
-        fixes.append(f"Only {len(scenes)} scenes — a 60-90s Short requires 10-15 distinct visual scenes.")
+    if not scenes or len(scenes) < 10:
+        fixes.append(f"Only {len(scenes)} scenes — a 60-90s Fast-Cut Short requires 14-22 rapid 3-4s visual beats.")
     weak = [i + 1 for i, s in enumerate(scenes) if len(str(s.get("image_prompt", "")).split()) < 14]
     if weak:
         fixes.append(f"Scenes {weak} have short/vague prompts (<14 words). Write 28-40 word literal cinematic prompts.")

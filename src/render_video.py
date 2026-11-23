@@ -106,12 +106,21 @@ def build_sfx_wav(duration: float, scenes: list[dict[str, Any]], out_wav: Path, 
     st = np.linspace(0.0, 0.28, sn, endpoint=False, dtype=np.float32)
     slam = np.sin(2.0 * np.pi * np.cumsum(110.0 * np.exp(-14.0 * st) + 38.0) / float(sr)).astype(np.float32) * np.exp(-12.0 * st)
 
-    _add_sfx(buf, 0.05, bell, sr, 0.38)
+    # 0.0s Cinematic Sub-Bass Hook Boom (instant scroll-stopper!)
+    bn_h = int(sr * 0.45)
+    bt_h = np.linspace(0.0, 0.45, bn_h, endpoint=False, dtype=np.float32)
+    hook_boom = np.sin(2.0 * np.pi * np.cumsum(92.0 * np.exp(-8.5 * bt_h) + 34.0) / float(sr)).astype(np.float32) * np.exp(-6.5 * bt_h)
+    _add_sfx(buf, 0.02, hook_boom, sr, 0.85)
+    _add_sfx(buf, 0.05, bell, sr, 0.25)
+    twist_idx = max(3, int(len(scenes) * 0.62))
     for i, sc in enumerate(scenes):
         ts = float(sc.get("startSec", 0.0))
         stype = sc.get("scene_type", "")
-        if i > 0:
-            _add_sfx(buf, max(0.0, ts - 0.06), whoosh, sr, 0.38)
+        # Subtle whoosh on major beats (every 2nd rapid cut so it never feels spammy)
+        if i > 0 and i % 2 == 1:
+            _add_sfx(buf, max(0.0, ts - 0.05), whoosh, sr, 0.32)
+        if i == twist_idx:
+            _add_sfx(buf, ts, hook_boom, sr, 0.72)
         if stype in ("gate_slam_trap", "puppet_fall_curse"):
             _add_sfx(buf, ts + 0.30, slam, sr, 0.72)
         elif stype in ("golden_gate_open", "receipt_reveal", "cta_finale"):
@@ -219,7 +228,8 @@ def render_short_video(
     raw_scenes = scenes or [{"scene_type": "hero_closeup", "setting": "bank_street", "items": []}]
     synced_scenes = sync_scenes_to_narration(raw_scenes, captions, duration)
     synced_scenes = generate_scene_artworks(synced_scenes, public_dir / 'art', steps=8)
-    twist_drop_sec = float(synced_scenes[2]["startSec"]) if len(synced_scenes) >= 4 else None
+    twist_idx = max(3, int(len(synced_scenes) * 0.62))
+    twist_drop_sec = float(synced_scenes[twist_idx]["startSec"]) if len(synced_scenes) > twist_idx else None
 
     repo_bgm = repo_root / "bgm.mp3"
     tmp_bgm = None
@@ -268,6 +278,7 @@ def render_short_video(
         "durationSec": duration,
         "audioUrl": "mixed_audio.mp3",
         "hookHeadline": hook_headline,
+        "locationStamp": str(kwargs.get("location_stamp", "")),
         "brandTag": brand_tag,
         "scenes": synced_scenes,
         "captions": captions,
