@@ -1,4 +1,4 @@
-"""Generate a tightly paced (95-118 words, 38-52s) Modern Marionette Paper-Cutout Storyboard & USA Short Script via Groq Free Tier."""
+"""Generate weird, hilariously engaging English YouTube Shorts stories (95-115 words) + run AI Scene Director Manager."""
 
 from __future__ import annotations
 
@@ -9,23 +9,10 @@ import urllib.request
 from pathlib import Path
 from typing import Any
 
-from src.math_verifier import verify_and_fix_scene_math
+from src.scene_director import direct_scenes_for_script
 from src.utils import atomic_write_json, get_logger, retry_with_backoff, safe_read_json
 
 logger = get_logger("script_gen")
-
-VALID_SCENE_TYPES = [
-    "hero_closeup",
-    "golden_gate_open",
-    "crowd_walking",
-    "deal_vs_trap",
-    "phone_checkout",
-    "receipt_reveal",
-    "gate_slam_trap",
-    "puppet_fall_curse",
-    "cta_finale",
-]
-VALID_SETTINGS = ["bank_street", "cafe", "mall", "airport", "tech_office"]
 
 
 def load_used_topics(path: Path) -> list[str]:
@@ -77,12 +64,12 @@ def _call_groq(api_key: str, prompt: str) -> dict[str, Any]:
                     "messages": [
                         {
                             "role": "system",
-                            "content": "You are a viral USA animated storyteller directing a crisp 42-second modern paper-cutout marionette Short. Return ONLY one compact, valid JSON object with no markdown.",
+                            "content": "You are a hilarious, addictive viral YouTube Shorts storyteller. Return ONLY one compact, valid JSON object with no markdown.",
                         },
                         {"role": "user", "content": prompt},
                     ],
-                    "temperature": 0.75,
-                    "max_tokens": 4096,
+                    "temperature": 0.92,
+                    "max_tokens": 2200,
                 }
             ).encode("utf-8")
             req = urllib.request.Request(
@@ -91,7 +78,7 @@ def _call_groq(api_key: str, prompt: str) -> dict[str, Any]:
                 headers={
                     "Authorization": f"Bearer {api_key}",
                     "Content-Type": "application/json",
-                    "User-Agent": "daily-shorts-bot/7.1",
+                    "User-Agent": "daily-shorts-bot/8.0",
                 },
                 method="POST",
             )
@@ -111,110 +98,20 @@ def _call_groq(api_key: str, prompt: str) -> dict[str, Any]:
     raise RuntimeError(f"Groq API call failed across all models: {last_err}")
 
 
-def _parse_items(raw_items: Any) -> list[list[str]]:
-    parsed: list[list[str]] = []
-    if not isinstance(raw_items, list):
-        return parsed
-    for it in raw_items[:3]:
-        if isinstance(it, (list, tuple)) and len(it) >= 2:
-            parsed.append([str(it[0]).strip(), str(it[1]).strip()])
-        elif isinstance(it, str) and ":" in it:
-            k, v = it.split(":", 1)
-            parsed.append([k.strip(), v.strip()])
-    return parsed
-
-
-def normalize_scenes(raw_scenes: Any) -> list[dict[str, Any]]:
-    """Validate modern marionette scenes: never repeat scene_type back-to-back, always end with cta_finale."""
-    cleaned: list[dict[str, Any]] = []
-    seq = raw_scenes if isinstance(raw_scenes, list) else []
-    prev_type = None
-
-    for idx, sc in enumerate(seq[:9]):
-        obj = sc if isinstance(sc, dict) else {}
-        st = str(obj.get("scene_type", "")).strip()
-        if st not in VALID_SCENE_TYPES or st == prev_type or (idx < 8 and st == "cta_finale"):
-            cands = [t for t in VALID_SCENE_TYPES if t != prev_type and t != "cta_finale"]
-            st = cands[idx % len(cands)]
-        prev_type = st
-
-        setting = str(obj.get("setting", "bank_street")).strip()
-        if setting not in VALID_SETTINGS:
-            setting = "bank_street"
-
-        items = _parse_items(obj.get("items", []))
-        if st not in ("phone_checkout", "receipt_reveal"):
-            items = []
-
-        cleaned.append(
-            {
-                "scene_number": idx + 1,
-                "scene_type": st,
-                "setting": setting,
-                "narration": str(obj.get("narration", "")).strip(),
-                "items": items,
-            }
-        )
-
-    defaults = [
-        "hero_closeup",
-        "golden_gate_open",
-        "crowd_walking",
-        "deal_vs_trap",
-        "receipt_reveal",
-        "phone_checkout",
-        "gate_slam_trap",
-        "puppet_fall_curse",
-        "cta_finale",
-    ]
-    while len(cleaned) < 8:
-        idx = len(cleaned)
-        cleaned.append(
-            {
-                "scene_number": idx + 1,
-                "scene_type": defaults[idx % len(defaults)],
-                "setting": "bank_street",
-                "narration": "",
-                "items": [],
-            }
-        )
-
-    cleaned[-1]["scene_type"] = "cta_finale"
-    cleaned[-1]["items"] = []
-    return cleaned
-
-
-def _enforce_word_budget(scenes: list[dict[str, Any]], max_words: int = 122) -> list[dict[str, Any]]:
-    """Ensure total spoken words stay under 122 (~48s max) so YouTube Shorts NEVER exceed 60 seconds."""
-    total = sum(len(s.get("narration", "").split()) for s in scenes)
-    if total <= max_words:
-        return scenes
-
-    logger.warning("Script too long (%d words > %d) — trimming verbose middle lines to stay under 55s.", total, max_words)
-    # Trim second sentences from middle scenes (preserving Scene 1 hook and final CTA scene)
-    for i in range(1, len(scenes) - 1):
-        if total <= max_words:
-            break
-        narr = scenes[i].get("narration", "").strip()
-        parts = re.split(r"(?<=[.!?])\s+", narr)
-        if len(parts) > 1:
-            kept = parts[0].strip()
-            removed = len(narr.split()) - len(kept.split())
-            scenes[i]["narration"] = kept
-            total -= removed
-
-    # If still over budget, trim per-scene word cap on middle scenes cleanly
-    if total > max_words:
-        for i in range(1, len(scenes) - 1):
-            if total <= max_words:
-                break
-            words = scenes[i].get("narration", "").split()
-            if len(words) > 14:
-                trimmed = " ".join(words[:14]).rstrip(",;:") + "."
-                total -= len(words) - 14
-                scenes[i]["narration"] = trimmed
-
-    return scenes
+def _trim_script_words(script: str, max_words: int = 118) -> str:
+    clean = re.sub(r"[—–]+", ", ", script.strip())
+    words = clean.split()
+    if len(words) <= max_words:
+        return clean
+    sentences = [s.strip() for s in re.split(r"(?<=[.!?])\s+", clean) if s.strip()]
+    if len(sentences) <= 2:
+        return " ".join(words[:max_words]).rstrip(",;:") + "."
+    # Keep first hook sentence and final CTA sentence, trim middle if needed
+    first, last = sentences[0], sentences[-1]
+    middle = sentences[1:-1]
+    while middle and len(f"{first} {' '.join(middle)} {last}".split()) > max_words:
+        middle.pop()
+    return f"{first} {' '.join(middle)} {last}".strip()
 
 
 def generate_short_script(
@@ -227,41 +124,35 @@ def generate_short_script(
     if not api_key:
         raise RuntimeError("API key secret (GEMINI_API_KEY) is missing.")
 
-    preset_name = config.get("preset", "money_traps")
-    preset = config["presets"].get(preset_name, config["presets"]["money_traps"])
+    preset_name = config.get("preset", "weird_stories")
+    preset = config["presets"].get(preset_name) or next(iter(config["presets"].values()))
     niche_desc = config.get("custom_niche", "").strip() or preset["niche_prompt"]
     language = config.get("language", "English")
     avoid_block = "\n".join(f"- {t}" for t in used_topics[-80:]) if used_topics else "None yet."
 
-    prompt = f"""Write ONE viral USA-audience English YouTube Short told in a MODERN PAPER-CUTOUT MARIONETTE ANIMATION style (modern buildings, city streets, suits, coffee cups, smartphones, bank vaults).
+    prompt = f"""Write ONE wildly entertaining, absurd, weird, useless-yet-completely-addictive short story for a USA/global English YouTube Short!
 
-Core Channel Niche:
+Niche & Vibe:
 {niche_desc}
 
 Language: {language}
 
 {analytics_feedback}
 
-{trending_context}
-
-Previously used topics (NEVER repeat):
+Previously used stories (NEVER repeat):
 {avoid_block}
 
-MANDATORY RULES:
-1. Build 8 sequential scenes in "scenes". Each scene's "narration" is ONLY 1 short, punchy sentence (11 to 15 words per scene). STRICT TOTAL WORD COUNT: 95 to 118 spoken words (MUST stay under 50 seconds!).
-2. Internally brainstorm 5 different pattern-interrupt hooks, pick the SINGLE sharpest 2-second hook for Scene 1, and NEVER say "Hey guys" or "In this video".
-3. Middle scenes expose the hidden pricing/tech/finance trap with clear US dollar figures ($ signs always included); clearly distinguish illustrative examples from verified reported fees.
-4. Final scene MUST end with a punchy YES/NO comment question + Subscribe CTA.
-5. Choose "scene_type" from: {", ".join(VALID_SCENE_TYPES)} (never repeat the same scene_type twice in a row; final scene MUST be "cta_finale").
-6. Choose "setting" matching THIS topic: one of {", ".join(VALID_SETTINGS)}.
-7. "items": ONLY for "receipt_reveal" or "phone_checkout", include 3 short strings like ["LATTE: $5.00", "CUP FEE: +$1.25", "TOTAL: $7.25"] matching THIS exact story; else [].
-8. "sources": 1-2 short factual source strings.
-9. "description": 2 punchy sentences + the comment question + 12 to 15 hashtags.
-10. "tags": list of 12 to 15 YouTube keyword tags (no # symbol).
+MANDATORY STORYTELLING RULES:
+1. NO FINANCE LECTURES! Write a bizarre, funny, escalating micro-story that makes the viewer laugh and stay until the final second (e.g., a town that accidentally elected a stubborn goat as mayor, a guy who built a secret nap fort behind his office vending machine, a man who tried to legally rent a single cloud, a cat that fired its own butler, a guy who ordered 4,000 rubber ducks at 2 AM).
+2. 2-SECOND HOOK: Open right inside the absurd moment so nobody can scroll away. Never say "Hey guys" or "Today's story".
+3. ESCALATION & TWIST: Every sentence adds a funnier, weirder twist with vivid places and objects (bedroom, forest, beach, courtroom, kitchen, space, desert road, etc.).
+4. PUNCHY ENDING + CTA: End with a hilarious punchline + quick comment question + subscribe CTA (e.g., "Would you have voted for the goat? Comment YES or NO and subscribe for more weird stories!").
+5. STRICT LENGTH: 95 to 115 spoken words ONLY (8 to 9 short, crisp sentences; NEVER use em-dashes — use commas or periods; no brackets, no emojis).
+6. "description": 2 fun sentences + the comment question + 12 to 15 hashtags.
+7. "tags": list of 12 to 15 YouTube keyword tags (no # symbol).
 
 Return ONLY valid JSON with keys:
-"topic", "title", "hook_headline", "sources", "description", "tags", "scenes"
-Each item in "scenes" has keys: "scene_type", "setting", "narration", "items".
+"topic", "title", "hook_headline", "script", "description", "tags"
 """
 
     if api_key.startswith("gsk_"):
@@ -274,36 +165,25 @@ Each item in "scenes" has keys: "scene_type", "setting", "narration", "items".
         response = client.models.generate_content(
             model=config.get("gemini_model", "gemini-2.5-flash"),
             contents=prompt,
-            config=types.GenerateContentConfig(response_mime_type="application/json", temperature=0.8),
+            config=types.GenerateContentConfig(response_mime_type="application/json", temperature=0.9),
         )
         data = _parse_json_lenient(response.text or "")
 
-    for key in ["topic", "title", "hook_headline", "description", "tags", "scenes"]:
+    for key in ["topic", "title", "hook_headline", "script", "description", "tags"]:
         if key not in data or not data[key]:
             raise ValueError(f"LLM response missing required field: {key}")
 
-    scenes, math_warnings = verify_and_fix_scene_math(normalize_scenes(data.get("scenes")))
-    for mw in math_warnings:
-        logger.warning("MathVerifier: %s", mw)
-    scenes = _enforce_word_budget(scenes, max_words=122)
+    data["script"] = _trim_script_words(str(data["script"]), max_words=118)
+    data["sources"] = ["Original comedic micro-story"]
 
-    combined_script = " ".join(s["narration"] for s in scenes if s.get("narration")).strip() or str(data.get("script", "")).strip()
-    if not combined_script:
-        raise ValueError("No narration text found in scenes.")
-
-    data["script"] = combined_script
-    data["scenes"] = scenes
-    logger.info("Generated Modern Marionette script '%s' (%d words, %d scenes)", data["topic"], len(combined_script.split()), len(scenes))
-
-    sources = data.get("sources")
-    if not isinstance(sources, list) or not sources:
-        sources = ["Consumer pricing & behavioral economics reference"]
-    data["sources"] = [str(s).strip() for s in sources[:5]]
+    # Dedicated AI Scene Director Manager analyzes EVERY sentence and builds exact matching scenes!
+    logger.info("Handing script '%s' (%d words) to AI Scene Director Manager...", data["topic"], len(data["script"].split()))
+    data["scenes"] = direct_scenes_for_script(data["script"], str(data["topic"]))
 
     desc = str(data["description"]).strip()
     existing_hashes = set(w.lower() for w in desc.split() if w.startswith("#"))
     extra_tags = [f"#{str(t).replace(' ', '').lstrip('#')}" for t in data.get("tags", [])]
-    fallback_hashes = ["#Shorts", "#YouTubeShorts", "#MoneyPsychology", "#PricingTraps", "#SmartMoney", "#Animation"]
+    fallback_hashes = ["#Shorts", "#YouTubeShorts", "#WeirdStories", "#FunnyStories", "#Storytime", "#Animation"]
     to_add = [h for h in (extra_tags + fallback_hashes) if h.lower() not in existing_hashes]
     if len(existing_hashes) < 12 and to_add:
         desc = f"{desc}\n\n{' '.join(to_add[: 14 - len(existing_hashes)])}"

@@ -16,11 +16,11 @@ from src.utils import atomic_write_json, get_logger, safe_read_json
 logger = get_logger("analytics")
 
 VIDEO_TYPES = {
-    "retail_pricing_trap": "Supermarket, coffee shop, mall, or retail pricing trick (decoy pricing, shrinkflation, fake 50% off tags, shelf placement).",
-    "tech_app_dark_pattern": "Smartphone app, streaming service, free-trial, or online checkout dark pattern designed to silently drain money.",
-    "travel_airline_scam": "Airline, hotel, rideshare, or booking-site hidden fee trap (dynamic pricing, resort fees, fake 'only 2 seats left' urgency).",
-    "brain_psychology_hack": "Surprising behavioral psychology / brain bias trick used by banks, stores, or big brands to make people overspend.",
-    "smart_loophole_story": "Verified legal consumer money loophole, refund policy, or corporate fee waiver that helps ordinary Americans save money.",
+    "absurd_animal_chaos": "A hilarious, ridiculous story where an animal (goat, cat, duck, squirrel) accidentally outsmarts humans or takes over a town.",
+    "bizarre_everyday_mistake": "An ordinary person makes one tiny silly mistake (like ordering 4,000 rubber ducks at 2 AM) that snowballs into total comedy chaos.",
+    "weird_law_courtroom": "A completely absurd, funny courtroom or small-town rule dispute over something utterly useless (like trying to rent a cloud).",
+    "secret_office_prank": "A clever, mischievous workplace or neighborhood prank (like building a secret nap fort behind a vending machine) that spirals out of control.",
+    "cosmic_weird_whatif": "A bizarre, funny sci-fi or magical everyday twist (like an alien who only visits Earth for 2 AM diner pizza).",
 }
 
 HOOK_STYLES = {

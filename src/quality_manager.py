@@ -114,8 +114,8 @@ ANIMATED MARIONETTE STORYBOARD ({len(scenes)} scenes):
 
 EVALUATION CRITERIA:
 1. Strong 2-second opening hook (no 'Hey guys' or boring intro)?
-2. Clear, accurate US consumer money/pricing/tech trap story with concrete dollar figures?
-3. Do the chosen scene_types, settings, and receipt/phone items match the spoken narration cleanly (no fake mismatched numbers)?
+2. Hilarious, bizarre, engaging story that escalates smoothly from start to finish (NOT a boring finance lecture)?
+3. Does each scene's environment, character, and prop accurately match its sentence (no forced irrelevant buildings or props)?
 4. Ends with a punchy YES/NO comment question + Subscribe CTA?
 
 Approve if overall quality score >= {min_score} out of 10 and there are no major script/number mismatches.

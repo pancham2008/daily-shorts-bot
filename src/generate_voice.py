@@ -71,14 +71,15 @@ def _fallback_word_timings(script_text: str, duration: float) -> list[dict[str, 
 
 
 def _attach_punctuation(word_events: list[dict[str, Any]], script_text: str) -> list[dict[str, Any]]:
-    """Preserve sentence-ending punctuation & dollar signs from original script on edge-tts WordBoundary tokens."""
-    script_tokens = [w for w in re.split(r"\s+", script_text.strip()) if w]
+    """Preserve punctuation cleanly without duplicating compound/em-dash words (fixes 'WITHOUT WITHOUT' & 'NO NO')."""
+    normalized = re.sub(r"[—–]+", " ", script_text.strip())
+    script_tokens = [w for w in re.split(r"\s+", normalized) if w]
     s_idx = 0
     for ev in word_events:
         clean_ev = re.sub(r"[^a-z0-9]", "", ev["word"].lower())
         for look in range(s_idx, min(len(script_tokens), s_idx + 4)):
             clean_st = re.sub(r"[^a-z0-9]", "", script_tokens[look].lower())
-            if clean_st and clean_ev and (clean_st == clean_ev or clean_st.startswith(clean_ev)):
+            if clean_st and clean_ev and clean_st == clean_ev:
                 ev["word"] = script_tokens[look]
                 s_idx = look + 1
                 break
