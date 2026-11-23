@@ -1,5 +1,5 @@
 {
-  "preset": "weird_stories",
+  "preset": "untold_docs",
   "custom_niche": "",
   "language": "English",
   "voice": "en-US-AndrewMultilingualNeural",
@@ -7,7 +7,7 @@
   "voice_pitch": "+0Hz",
   "privacy_status": "public",
   "unlisted_wait_minutes": 12,
-  "category_id": "24",
+  "category_id": "27",
   "made_for_kids": false,
   "gemini_model": "gemini-2.5-flash",
   "comment_moderation": {
@@ -55,11 +55,27 @@
         "Entertainment",
         "DailyStory"
       ]
+    },
+    "untold_docs": {
+      "badge": "UNTOLD TRUE STORY",
+      "niche_prompt": "Gripping 60-90 second high-retention American-English mini-documentaries covering 5 dominating pillars: (1) Genius Heists & Prison Escapes, (2) Real Survival Miracles Against Impossible Odds, (3) Unsolved Historical Mysteries & Lost Treasures, (4) FBI Psychology & Power Tactics, and (5) Mega Engineering Disasters caused by tiny flaws. Open with a shocking 2-second hook right inside the action, deliver vivid real-world details and escalating tension, reveal the jaw-dropping twist, and end with a sharp YES/NO comment question + Subscribe CTA.",
+      "default_tags": [
+        "Shorts",
+        "YouTubeShorts",
+        "UntoldStories",
+        "TrueStory",
+        "Documentary",
+        "HistoryMysteries",
+        "SurvivalStory",
+        "PsychologyFacts",
+        "Heist",
+        "PanchamDocs"
+      ]
     }
   },
   "quality_manager": {
     "max_attempts": 3,
-    "min_score": 8.5
+    "min_score": 8.8
   },
   "ceo_agent": {
     "enabled": true,
