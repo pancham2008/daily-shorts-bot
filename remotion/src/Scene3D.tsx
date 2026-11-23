@@ -555,15 +555,30 @@ const SceneObjects: React.FC<{
 
 export const Scene3D: React.FC<{ scene: SceneItem; localFrame: number }> = ({ scene, localFrame }) => {
   const { width, height, fps } = useVideoConfig();
-  const camZ = interpolate(localFrame, [0, 120], [6.4, 5.5], { extrapolateRight: "clamp" });
+  const camMode = scene.camera || "zoom_in";
+  const camZ =
+    camMode === "zoom_out"
+      ? interpolate(localFrame, [0, 120], [5.4, 6.5], { extrapolateRight: "clamp" })
+      : interpolate(localFrame, [0, 120], [6.4, 5.45], { extrapolateRight: "clamp" });
+  const camX =
+    camMode === "pan_right"
+      ? interpolate(localFrame, [0, 120], [-0.45, 0.45], { extrapolateRight: "clamp" })
+      : camMode === "pan_left"
+        ? interpolate(localFrame, [0, 120], [0.45, -0.45], { extrapolateRight: "clamp" })
+        : 0;
 
   return (
     <ThreeCanvas
       width={width}
       height={height}
-      camera={{ position: [0, 0.25, camZ], fov: 45 }}
+      camera={{ position: [camX, 0.28, camZ], fov: 45 }}
       style={{ position: "absolute", top: 0, left: 0 }}
     >
+      {/* Lightweight grounded studio floor disc for 3D depth on CPU swangle */}
+      <mesh position={[0, -2.15, -0.4]} rotation={[-Math.PI / 2, 0, 0]}>
+        <circleGeometry args={[3.4, 48]} />
+        <meshStandardMaterial color="#0f172a" emissive="#1e293b" emissiveIntensity={0.22} metalness={0.35} roughness={0.65} />
+      </mesh>
       <SceneObjects
         visual={scene.visual}
         items={scene.items || []}

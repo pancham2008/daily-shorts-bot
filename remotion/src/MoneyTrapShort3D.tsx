@@ -6,6 +6,7 @@ export interface WordTiming {
   word: string;
   start: number;
   end: number;
+  emphasis?: boolean;
 }
 
 export interface CaptionChunk {
@@ -260,14 +261,16 @@ export const MoneyTrapShort3D: React.FC<ShortProps> = ({
               : activeCap.text.split(" ").map((w) => ({ word: w, start: activeCap.start, end: activeCap.end }))
             ).map((w, idx) => {
               const isActive = t >= w.start && t <= w.end + 0.14;
+              const isMoney = /[$%]/.test(w.word) || Boolean(w.emphasis);
               return (
                 <span
                   key={idx}
                   style={{
-                    fontSize: 64,
+                    fontSize: isMoney && isActive ? 70 : 64,
                     fontWeight: 900,
-                    color: isActive ? "#dc2626" : "#1c1917",
+                    color: isActive ? (isMoney ? "#b91c1c" : "#dc2626") : isMoney ? "#92400e" : "#1c1917",
                     letterSpacing: 1,
+                    textDecoration: isMoney && isActive ? "underline" : "none",
                   }}
                 >
                   {w.word.toUpperCase()}
