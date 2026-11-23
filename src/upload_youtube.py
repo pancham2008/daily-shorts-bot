@@ -1,6 +1,7 @@
-"""Upload a rendered Short to YouTube using YouTube Data API v3 + OAuth 2.0 refresh token."""
+"""Upload a rendered Short to YouTube: uploads as UNLISTED first, waits 10-15 min for HD/checks, then auto-flips to PUBLIC."""
 
 import os
+import time
 from pathlib import Path
 from typing import Any
 
@@ -8,8 +9,6 @@ from google.auth.transport.requests import Request
 from google.oauth2.credentials import Credentials
 from googleapiclient.discovery import build
 from googleapiclient.http import MediaFileUpload
-
-YOUTUBE_UPLOAD_SCOPE = ["https://www.googleapis.com/auth/youtube.upload"]
 
 
 def get_authenticated_service():
@@ -22,6 +21,7 @@ def get_authenticated_service():
             "Missing YouTube OAuth secrets: YOUTUBE_CLIENT_ID, YOUTUBE_CLIENT_SECRET, YOUTUBE_REFRESH_TOKEN."
         )
 
+    # IMPORTANT: Do NOT pass scopes= here so youtube.force-ssl refresh tokens work cleanly
     creds = Credentials(
         token=None,
         refresh_token=refresh_token,
@@ -38,11 +38,16 @@ def upload_short(
     title: str,
     description: str,
     tags: list[str],
-    privacy_status: str = "private",
-    category_id: str = "24",
+    privacy_status: str = "public",
+    category_id: str = "27",
     made_for_kids: bool = False,
+    unlisted_wait_minutes: int = 12,
 ) -> dict[str, Any]:
     youtube = get_authenticated_service()
+
+    target_privacy = str(privacy_status or "public").strip().lower()
+    use_delayed_publish = target_privacy == "public" and unlisted_wait_minutes > 0
+    initial_privacy = "unlisted" if use_delayed_publish else target_privacy
 
     body = {
         "snippet": {
@@ -52,7 +57,7 @@ def upload_short(
             "categoryId": str(category_id),
         },
         "status": {
-            "privacyStatus": privacy_status,
+            "privacyStatus": initial_privacy,
             "selfDeclaredMadeForKids": bool(made_for_kids),
         },
     }
@@ -64,9 +69,43 @@ def upload_short(
     while response is None:
         _, response = request.next_chunk()
 
-    video_id = response.get("id")
+    video_id = response.get("id", "")
+    short_url = f"https://www.youtube.com/shorts/{video_id}" if video_id else ""
+    final_privacy = initial_privacy
+
+    if use_delayed_publish and video_id:
+        print(f"      [YouTube] Uploaded as UNLISTED first: {short_url}")
+        print(f"      [YouTube] Holding in UNLISTED for {unlisted_wait_minutes} minutes for HD processing & checks...")
+        total_secs = int(unlisted_wait_minutes * 60)
+        elapsed = 0
+        step = 120  # log heartbeat every 2 minutes
+        while elapsed < total_secs:
+            nap = min(step, total_secs - elapsed)
+            time.sleep(nap)
+            elapsed += nap
+            rem_min = max(0, (total_secs - elapsed) // 60)
+            if elapsed < total_secs:
+                print(f"      [YouTube] Still UNLISTED — {rem_min} min remaining before auto-publish...")
+
+        # Re-authenticate cleanly in case token aged during wait, then flip to PUBLIC
+        youtube_pub = get_authenticated_service()
+        youtube_pub.videos().update(
+            part="status",
+            body={
+                "id": video_id,
+                "status": {
+                    "privacyStatus": "public",
+                    "selfDeclaredMadeForKids": bool(made_for_kids),
+                },
+            },
+        ).execute()
+        final_privacy = "public"
+        print(f"      [YouTube] Auto-published to PUBLIC after {unlisted_wait_minutes} min: {short_url}")
+
     return {
         "video_id": video_id,
-        "url": f"https://www.youtube.com/shorts/{video_id}" if video_id else "",
-        "privacy_status": privacy_status,
+        "url": short_url,
+        "privacy_status": final_privacy,
+        "initial_privacy": initial_privacy,
+        "unlisted_wait_minutes": unlisted_wait_minutes if use_delayed_publish else 0,
     }
