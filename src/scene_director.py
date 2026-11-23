@@ -1,4 +1,4 @@
-"""AI Scene Director Manager: analyzes a script sentence-by-sentence and assigns exact matching environments, characters & props (no irrelevant buildings/suits/cars)."""
+"""AI Scene Director Manager: converts every sentence of a script into a rich, hyper-accurate FLUX visual prompt + camera motion."""
 
 from __future__ import annotations
 
@@ -12,199 +12,70 @@ from src.utils import get_logger, retry_with_backoff
 
 logger = get_logger("scene_director")
 
-VALID_ENVIRONMENTS = [
-    "cozy_room",
-    "city_street",
-    "forest_night",
-    "ocean_beach",
-    "courtroom",
-    "kitchen_diner",
-    "outer_space",
-    "office_desk",
-    "desert_road",
-    "stage_spotlight",
-]
-
-VALID_CHARACTERS = [
-    "everyday_person",
-    "eccentric_hero",
-    "judge_boss",
-    "cat_sidekick",
-    "duck_sidekick",
-    "goat_sidekick",
-    "none",
-]
-
-VALID_POSES = [
-    "idle",
-    "walk",
-    "point",
-    "shock",
-    "laugh",
-    "sneak",
-    "celebrate",
-    "falling",
-]
-
-VALID_PROPS = [
-    "none",
-    "coffee_mug",
-    "smartphone",
-    "letter_scroll",
-    "mystery_box",
-    "trophy_crown",
-    "alarm_clock",
-    "floating_cloud",
-    "magnifying_glass",
-    "megaphone",
-    "rubber_duck",
-    "pizza_slice",
-]
-
-
-def _extract_json_array_or_obj(raw: str) -> Any:
-    txt = (raw or "").strip()
-    if "```" in txt:
-        for part in txt.split("```"):
-            s = part.strip()
-            if s.startswith("json"):
-                s = s[4:].strip()
-            if (s.startswith("{") and s.endswith("}")) or (s.startswith("[") and s.endswith("]")):
-                txt = s
-                break
-    s_obj, e_obj = txt.find("{"), txt.rfind("}")
-    if s_obj != -1 and e_obj > s_obj:
-        cleaned = re.sub(r",\s*([}\]])", r"\1", txt[s_obj : e_obj + 1])
-        return json.loads(cleaned, strict=False)
-    raise ValueError("No valid JSON object returned by Scene Director")
+VALID_CAMS = ["zoom_in", "zoom_out", "pan_right", "pan_left"]
 
 
 def _split_into_sentences(script_text: str) -> list[str]:
     parts = [s.strip() for s in re.split(r"(?<=[.!?])\s+", script_text.strip()) if s.strip()]
-    # Merge tiny fragments so we get 7-10 clean visual beats
     merged: list[str] = []
     for p in parts:
         if merged and len(merged[-1].split()) < 6:
             merged[-1] = f"{merged[-1]} {p}"
         else:
             merged.append(p)
-    return merged[:10] if merged else [script_text.strip()]
+    return merged[:9] if merged else [script_text.strip()]
 
 
-def _heuristic_scene_for_sentence(sentence: str, idx: int, total: int) -> dict[str, Any]:
-    """Smart offline fallback that matches keywords to environments/props without forcing buildings/cars."""
-    s = sentence.lower()
-    env = "stage_spotlight"
-    if any(k in s for k in ("courtroom", "court", "judge", "law", "mayor", "police", "town", "council", "arrest", "sue")):
-        env = "courtroom"
-    elif any(k in s for k in ("bedroom", "living room", "couch", "home", "house", "apartment", "nap", "sleep")):
-        env = "cozy_room"
-    elif any(k in s for k in ("forest", "tree", "woods", "park", "mountain", "camping", "squirrel", "bear")):
-        env = "forest_night"
-    elif any(k in s for k in ("beach", "ocean", "sea", "boat", "island", "swim", "water", "duck")):
-        env = "ocean_beach"
-    elif any(k in s for k in ("kitchen", "cafe", "coffee", "pizza", "restaurant", "diner", "fridge", "cook", "eat")):
-        env = "kitchen_diner"
-    elif any(k in s for k in ("space", "moon", "alien", "rocket", "planet", "star", "cloud", "sky")):
-        env = "outer_space"
-    elif any(k in s for k in ("office", "boss", "desk", "work", "meeting", "email", "laptop", "job")):
-        env = "office_desk"
-    elif any(k in s for k in ("desert", "highway", "road", "drive", "car", "bus", "middle of nowhere")):
-        env = "desert_road"
-    elif any(k in s for k in ("street", "city", "store", "shop", "neighbor", "mall")):
-        env = "city_street"
-
-    char = "everyday_person"
-    if any(k in s for k in ("cat", "kitten")):
-        char = "cat_sidekick"
-    elif any(k in s for k in ("duck", "bird")):
-        char = "duck_sidekick"
-    elif any(k in s for k in ("goat", "sheep", "cow")):
-        char = "goat_sidekick"
-    elif any(k in s for k in ("judge", "boss", "mayor", "official", "ceo")):
-        char = "judge_boss"
-    elif idx == 0:
-        char = "eccentric_hero"
-
-    prop = "none"
-    if "coffee" in s or "tea" in s:
-        prop = "coffee_mug"
-    elif "phone" in s or "app" in s or "text" in s:
-        prop = "smartphone"
-    elif any(k in s for k in ("letter", "rule", "law", "contract", "sign", "note")):
-        prop = "letter_scroll"
-    elif any(k in s for k in ("box", "package", "delivery", "mystery")):
-        prop = "mystery_box"
-    elif any(k in s for k in ("won", "mayor", "king", "crown", "trophy", "award", "hero")):
-        prop = "trophy_crown"
-    elif any(k in s for k in ("morning", "clock", "minute", "hour", "time", "alarm")):
-        prop = "alarm_clock"
-    elif "cloud" in s or "sky" in s:
-        prop = "floating_cloud"
-    elif "duck" in s:
-        prop = "rubber_duck"
-    elif "pizza" in s or "food" in s:
-        prop = "pizza_slice"
-    elif any(k in s for k in ("secret", "found", "inspect", "clue")):
-        prop = "magnifying_glass"
-
-    pose = "idle"
-    if idx == total - 1:
-        pose = "celebrate"
-    elif any(k in s for k in ("shock", "wait", "what", "accidentally", "suddenly", "panicked", "crazy")):
-        pose = "shock"
-    elif any(k in s for k in ("walk", "ran", "marched", "went")):
-        pose = "walk"
-    elif any(k in s for k in ("laugh", "funny", "hilarious", "joke")):
-        pose = "laugh"
-    elif any(k in s for k in ("secret", "quietly", "snuck", "hid")):
-        pose = "sneak"
-    elif any(k in s for k in ("fell", "dropped", "crashed")):
-        pose = "falling"
-    elif idx == 0:
-        pose = "point"
-
-    return {
-        "scene_number": idx + 1,
-        "narration": sentence,
-        "environment": env,
-        "character": char,
-        "secondary_character": "none",
-        "pose": pose,
-        "prop": prop,
-        "is_cta": idx == total - 1,
-        "banner_text": "",
-    }
+def _extract_json(raw: str) -> Any:
+    txt = (raw or "").strip()
+    if "```" in txt:
+        for part in txt.split("```"):
+            s = part.strip()
+            if s.startswith("json"):
+                s = s[4:].strip()
+            if s.startswith("{") and s.endswith("}"):
+                txt = s
+                break
+    s_i, e_i = txt.find("{"), txt.rfind("}")
+    if s_i == -1 or e_i <= s_i:
+        raise ValueError("No JSON object in Scene Director output")
+    return json.loads(re.sub(r",\s*([}\]])", r"\1", txt[s_i : e_i + 1]), strict=False)
 
 
 def direct_scenes_for_script(script_text: str, topic: str) -> list[dict[str, Any]]:
-    """Dedicated AI Scene Director Manager: maps every sentence to its exact matching visual world, character & prop."""
+    """Analyze every sentence and craft a vivid, literal, ultra-detailed visual prompt for FLUX.1-schnell."""
     sentences = _split_into_sentences(script_text)
     api_key = os.environ.get("GEMINI_API_KEY", "").strip()
 
     if not api_key.startswith("gsk_"):
-        return [_heuristic_scene_for_sentence(s, i, len(sentences)) for i, s in enumerate(sentences)]
+        return [
+            {
+                "scene_number": i + 1,
+                "narration": sent,
+                "image_prompt": f"Detailed natural cinematic scene illustrating: {sent}",
+                "camera": VALID_CAMS[i % len(VALID_CAMS)],
+                "is_cta": i == len(sentences) - 1,
+            }
+            for i, sent in enumerate(sentences)
+        ]
 
     numbered = "\n".join(f"{i+1}. {s}" for i, s in enumerate(sentences))
-    prompt = f"""You are the dedicated Visual Scene Director Manager for a vintage paper-cutout animated Short.
-Your ONLY job is to read each sentence of this story and pick the EXACT matching environment, character, pose, and prop.
-NEVER add city buildings, suits, or cars unless that specific sentence actually takes place in a city or office!
+    prompt = f"""You are an Elite Film Art Director writing image prompts for FLUX.1-schnell.
+Read EVERY sentence of this funny/weird story and write a hyper-specific, natural, richly detailed 25-35 word visual prompt that LITERALLY depicts what is happening in that exact sentence.
 
 TOPIC: {topic}
 SENTENCES:
 {numbered}
 
-ALLOWED VALUES ONLY:
-- "environment": one of {", ".join(VALID_ENVIRONMENTS)}
-- "character": one of {", ".join(VALID_CHARACTERS)}
-- "secondary_character": one of {", ".join(VALID_CHARACTERS)} (use "none" unless 2 characters interact)
-- "pose": one of {", ".join(VALID_POSES)}
-- "prop": one of {", ".join(VALID_PROPS)} (ONLY pick a prop if it actually fits the sentence; otherwise "none")
-- "banner_text": optional 2-3 word comedic label ONLY when a sign/headline helps (e.g. "MAYOR GOAT", "4,000 DUCKS"), else ""
+STRICT VISUAL RULES:
+- Literally show the exact animal, human, object, facial expression, and real environment mentioned in each sentence (e.g., if a squirrel signs a real estate deed, show a detailed furry squirrel holding an ink pen on a wooden desk in a warm Tennessee office with a shocked notary watching).
+- NEVER put text, words, letters, or signs inside the image prompt.
+- Vary camera angles (close-up, wide establishing shot, over-the-shoulder, low angle) so every scene feels like a real movie.
+- "camera": one of zoom_in, zoom_out, pan_right, pan_left.
 
 Return ONLY valid JSON:
-{{"scenes": [{{"index": 1, "environment": "...", "character": "...", "secondary_character": "none", "pose": "...", "prop": "...", "banner_text": ""}}, ...]}}
-Include EXACTLY {len(sentences)} items matching sentences 1 to {len(sentences)}.
+{{"scenes": [{{"index": 1, "image_prompt": "...", "camera": "zoom_in"}}, ...]}}
+Include EXACTLY {len(sentences)} items.
 """
 
     directed: list[dict[str, Any]] | None = None
@@ -214,11 +85,11 @@ Include EXACTLY {len(sentences)} items matching sentences 1 to {len(sentences)}.
                 {
                     "model": model,
                     "messages": [
-                        {"role": "system", "content": "Return ONLY valid JSON matching the requested schema."},
+                        {"role": "system", "content": "Return ONLY valid JSON."},
                         {"role": "user", "content": prompt},
                     ],
-                    "temperature": 0.4,
-                    "max_tokens": 2200,
+                    "temperature": 0.5,
+                    "max_tokens": 2400,
                 }
             ).encode("utf-8")
             req = urllib.request.Request(
@@ -227,47 +98,43 @@ Include EXACTLY {len(sentences)} items matching sentences 1 to {len(sentences)}.
                 headers={
                     "Authorization": f"Bearer {api_key}",
                     "Content-Type": "application/json",
-                    "User-Agent": "daily-shorts-bot/8.0",
+                    "User-Agent": "daily-shorts-bot/10.0",
                 },
                 method="POST",
             )
             with urllib.request.urlopen(req, timeout=45) as resp:
                 raw = json.loads(resp.read().decode("utf-8"))["choices"][0]["message"]["content"]
-                parsed = _extract_json_array_or_obj(raw)
+                parsed = _extract_json(raw)
                 items = parsed.get("scenes") if isinstance(parsed, dict) else parsed
                 if not isinstance(items, list) or not items:
-                    raise ValueError("Empty scenes from Scene Director")
+                    raise ValueError("Empty scenes")
                 return items
 
         try:
             directed = retry_with_backoff(_req, retries=2, base_delay=2.0, label=f"SceneDirector({model})")
-            logger.info("Scene Director mapped %d sentence-accurate scenes via %s", len(sentences), model)
+            logger.info("Scene Director crafted %d bespoke FLUX art prompts via %s", len(sentences), model)
             break
         except Exception as exc:
-            logger.warning("Scene Director model %s failed (%s); trying fallback.", model, exc)
+            logger.warning("Scene Director model %s failed (%s)", model, exc)
 
-    final_scenes: list[dict[str, Any]] = []
+    scenes: list[dict[str, Any]] = []
     for idx, sent in enumerate(sentences):
-        base = _heuristic_scene_for_sentence(sent, idx, len(sentences))
+        img_prompt = f"Detailed natural cinematic scene vividly showing: {sent}"
+        cam = VALID_CAMS[idx % len(VALID_CAMS)]
         if directed and idx < len(directed) and isinstance(directed[idx], dict):
-            d = directed[idx]
-            env = str(d.get("environment", "")).strip()
-            char = str(d.get("character", "")).strip()
-            sec = str(d.get("secondary_character", "none")).strip()
-            pose = str(d.get("pose", "")).strip()
-            prop = str(d.get("prop", "none")).strip()
-            if env in VALID_ENVIRONMENTS:
-                base["environment"] = env
-            if char in VALID_CHARACTERS:
-                base["character"] = char
-            if sec in VALID_CHARACTERS:
-                base["secondary_character"] = sec
-            if pose in VALID_POSES:
-                base["pose"] = pose
-            if prop in VALID_PROPS:
-                base["prop"] = prop
-            base["banner_text"] = str(d.get("banner_text", "")).strip()[:24]
-        base["is_cta"] = idx == len(sentences) - 1
-        final_scenes.append(base)
-
-    return final_scenes
+            p = str(directed[idx].get("image_prompt", "")).strip()
+            c = str(directed[idx].get("camera", "")).strip()
+            if len(p) >= 20:
+                img_prompt = p
+            if c in VALID_CAMS:
+                cam = c
+        scenes.append(
+            {
+                "scene_number": idx + 1,
+                "narration": sent,
+                "image_prompt": img_prompt,
+                "camera": cam,
+                "is_cta": idx == len(sentences) - 1,
+            }
+        )
+    return scenes
