@@ -47,5 +47,27 @@ class TestV10FluxAndTenManagers(unittest.TestCase):
             self.assertFalse(review_audio_captions_stage(f, dup)["approved"])
 
 
+    def test_living_photo_cutout_guard_and_opencv_inpaint(self):
+        import numpy as np
+        from src.living_photo import evaluate_mask_quality, inpaint_background_from_mask
+
+        tiny = np.zeros((100, 100), dtype=np.uint8)
+        tiny[0:2, 0:2] = 255
+        self.assertFalse(evaluate_mask_quality(tiny)[0])
+
+        full = np.full((100, 100), 255, dtype=np.uint8)
+        self.assertFalse(evaluate_mask_quality(full)[0])
+
+        good = np.zeros((100, 100), dtype=np.uint8)
+        good[25:75, 25:75] = 255
+        ok, ratio = evaluate_mask_quality(good)
+        self.assertTrue(ok)
+        self.assertAlmostEqual(ratio, 0.25, places=2)
+
+        img = np.full((100, 100, 3), 120, dtype=np.uint8)
+        inpainted = inpaint_background_from_mask(img, good)
+        self.assertEqual(inpainted.shape, img.shape)
+
+
 if __name__ == "__main__":
     unittest.main()
