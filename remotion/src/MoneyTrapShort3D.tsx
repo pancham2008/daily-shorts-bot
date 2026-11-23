@@ -1,6 +1,5 @@
 import React from "react";
-import { AbsoluteFill, Audio, staticFile, useCurrentFrame, useVideoConfig, spring, interpolate } from "remotion";
-import { CharacterKind, DynamicEnvironmentBackdrop, PoseKind, StoryCharacter, StoryProp } from "./ModernPuppets";
+import { AbsoluteFill, Audio, Img, Sequence, staticFile, useCurrentFrame, useVideoConfig, spring, interpolate } from "remotion";
 
 export interface WordTiming {
   word: string;
@@ -17,15 +16,12 @@ export interface CaptionChunk {
   ends_sentence?: boolean;
 }
 
-export interface DirectedScene {
+export interface FluxScene {
   scene_number?: number;
   narration?: string;
-  environment?: string;
-  character?: CharacterKind;
-  secondary_character?: CharacterKind;
-  pose?: PoseKind;
-  prop?: string;
-  banner_text?: string;
+  image_prompt?: string;
+  imageSrc?: string;
+  camera?: string;
   is_cta?: boolean;
   startSec?: number;
   endSec?: number;
@@ -36,9 +32,60 @@ export interface ShortProps {
   audioUrl: string;
   hookHeadline: string;
   brandTag: string;
-  scenes: DirectedScene[];
+  scenes: FluxScene[];
   captions: CaptionChunk[];
 }
+
+const ArtSceneLayer: React.FC<{ scene: FluxScene; durationFrames: number }> = ({ scene, durationFrames }) => {
+  const localFrame = useCurrentFrame();
+  const cam = scene.camera || "zoom_in";
+  const dur = Math.max(1, durationFrames);
+
+  const scale =
+    cam === "zoom_out"
+      ? interpolate(localFrame, [0, dur], [1.14, 1.02], { extrapolateRight: "clamp" })
+      : interpolate(localFrame, [0, dur], [1.02, 1.14], { extrapolateRight: "clamp" });
+
+  const tx =
+    cam === "pan_right"
+      ? interpolate(localFrame, [0, dur], [-28, 28], { extrapolateRight: "clamp" })
+      : cam === "pan_left"
+        ? interpolate(localFrame, [0, dur], [28, -28], { extrapolateRight: "clamp" })
+        : 0;
+
+  const fade = interpolate(localFrame, [0, 8], [0.25, 1], { extrapolateRight: "clamp" });
+
+  return (
+    <AbsoluteFill style={{ backgroundColor: "#14111a", overflow: "hidden", opacity: fade }}>
+      {scene.imageSrc ? (
+        <Img
+          src={staticFile(scene.imageSrc)}
+          style={{
+            width: "100%",
+            height: "100%",
+            objectFit: "cover",
+            transform: `scale(${scale}) translateX(${tx}px)`,
+            filter: "contrast(1.06) saturate(1.08)",
+          }}
+        />
+      ) : (
+        <AbsoluteFill
+          style={{
+            background: "radial-gradient(circle at 50% 45%, #3b2f45 0%, #1d1a24 65%, #0e0c14 100%)",
+          }}
+        />
+      )}
+
+      {/* Cinematic Warm Vignette + Top/Bottom Contrast Scrim */}
+      <AbsoluteFill
+        style={{
+          background:
+            "linear-gradient(180deg, rgba(16,13,22,0.58) 0%, rgba(16,13,22,0.12) 28%, rgba(16,13,22,0.16) 60%, rgba(16,13,22,0.82) 100%)",
+        }}
+      />
+    </AbsoluteFill>
+  );
+};
 
 export const MoneyTrapShort3D: React.FC<ShortProps> = ({
   audioUrl,
@@ -51,10 +98,10 @@ export const MoneyTrapShort3D: React.FC<ShortProps> = ({
   const { fps, durationInFrames } = useVideoConfig();
   const t = frame / fps;
 
-  const safeScenes: DirectedScene[] =
+  const safeScenes: FluxScene[] =
     scenes && scenes.length > 0
       ? scenes
-      : [{ environment: "stage_spotlight", character: "eccentric_hero", pose: "point", prop: "none", startSec: 0, endSec: durationInFrames / fps }];
+      : [{ camera: "zoom_in", startSec: 0, endSec: durationInFrames / fps }];
 
   let sceneIdx = safeScenes.findIndex((s, i) => {
     const start = s.startSec ?? (i * (durationInFrames / fps)) / safeScenes.length;
@@ -62,102 +109,98 @@ export const MoneyTrapShort3D: React.FC<ShortProps> = ({
     return i === safeScenes.length - 1 ? t >= start : t >= start && t < end;
   });
   if (sceneIdx < 0) sceneIdx = safeScenes.length - 1;
-
   const cur = safeScenes[sceneIdx];
-  const sceneStart = cur.startSec ?? 0;
-  const sceneEnd = cur.endSec ?? durationInFrames / fps;
-  const localT = Math.max(0, t - sceneStart);
-  const localFrame = Math.floor(localT * fps);
-  const sceneDur = Math.max(0.5, sceneEnd - sceneStart);
-  const prog = Math.min(1, localT / sceneDur);
+  const localFrame = Math.max(0, frame - Math.floor((cur.startSec ?? 0) * fps));
+  const ctaPop = cur.is_cta ? spring({ frame: localFrame, fps, config: { damping: 12, stiffness: 165 } }) : 0;
 
-  const fade = interpolate(localFrame, [0, 7], [0.3, 1], { extrapolateRight: "clamp" });
-  const pop = spring({ frame: localFrame, fps, config: { damping: 13, stiffness: 165 } });
   const activeCap = captions.find((c) => t >= c.start && t <= c.end + 0.14);
 
-  const env = cur.environment || "stage_spotlight";
-  const mainChar = (cur.character || "everyday_person") as CharacterKind;
-  const secChar = (cur.secondary_character || "none") as CharacterKind;
-  const pose = (cur.pose || "idle") as PoseKind;
-  const prop = cur.prop || "none";
-  const hasTwo = secChar !== "none";
-  const isCta = Boolean(cur.is_cta);
-
-  const walkShift = pose === "walk" ? interpolate(prog, [0, 1], [-120, 120]) : 0;
-  const fallDrop = pose === "falling" ? interpolate(prog, [0, 1], [-180, 180]) : 0;
-
   return (
-    <AbsoluteFill style={{ backgroundColor: "#1a1722", overflow: "hidden" }}>
+    <AbsoluteFill style={{ backgroundColor: "#14111a", overflow: "hidden" }}>
       {audioUrl ? <Audio src={audioUrl.startsWith("http") ? audioUrl : staticFile(audioUrl)} /> : null}
 
-      <svg viewBox="0 0 1080 1920" width={1080} height={1920} style={{ opacity: fade }}>
-        <DynamicEnvironmentBackdrop environment={env} t={t} />
+      {/* Full-Screen Bespoke FLUX.1-schnell AI Illustrations (Word-to-Word Synced) */}
+      {safeScenes.map((sc, i) => {
+        const startF = Math.max(0, Math.floor((sc.startSec ?? 0) * fps));
+        const endF =
+          i === safeScenes.length - 1
+            ? durationInFrames
+            : Math.min(durationInFrames, Math.max(startF + 1, Math.floor((sc.endSec ?? durationInFrames / fps) * fps)));
+        const durF = Math.max(1, endF - startF);
+        return (
+          <Sequence key={i} from={startF} durationInFrames={durF}>
+            <ArtSceneLayer scene={sc} durationFrames={durF} />
+          </Sequence>
+        );
+      })}
 
-        {/* Optional Comedic Sign / Banner */}
-        {cur.banner_text && !isCta ? (
-          <g transform={`translate(540, 920) scale(${0.9 + pop * 0.1})`}>
-            <rect x={-260} y={-44} width={520} height={88} rx={16} fill="#26212c" stroke="#e8cf95" strokeWidth={4} />
-            <text x={0} y={14} textAnchor="middle" fill="#f3d284" fontSize={40} fontWeight="bold" letterSpacing={3} fontFamily="Georgia, serif">
-              {cur.banner_text.toUpperCase()}
-            </text>
-          </g>
-        ) : null}
+      {/* Opening 2.3s Gold-Trimmed Hook Banner */}
+      {t <= 2.3 && hookHeadline ? (
+        <div style={{ position: "absolute", top: 120, left: 64, right: 64, display: "flex", justifyContent: "center" }}>
+          <div
+            style={{
+              backgroundColor: "rgba(22, 18, 30, 0.88)",
+              color: "#f3d284",
+              padding: "16px 30px",
+              borderRadius: 14,
+              fontSize: 36,
+              fontWeight: 700,
+              fontFamily: "Georgia, 'DejaVu Serif', serif",
+              textAlign: "center",
+              letterSpacing: 1.4,
+              border: "2.5px solid #d4a44a",
+              boxShadow: "0 12px 32px rgba(0, 0, 0, 0.65)",
+            }}
+          >
+            {hookHeadline.toUpperCase()}
+          </div>
+        </div>
+      ) : null}
 
-        {/* Exact Sentence-Matched Prop */}
-        {prop !== "none" ? (
-          <StoryProp
-            prop={prop}
-            t={t}
-            x={hasTwo ? 540 : 760}
-            y={1210}
-            scale={1.55 * (0.85 + pop * 0.15)}
-          />
-        ) : null}
+      {/* Final Scene Subscribe + YES/NO CTA */}
+      {cur.is_cta ? (
+        <div
+          style={{
+            position: "absolute",
+            top: 260,
+            left: 70,
+            right: 70,
+            display: "flex",
+            flexDirection: "column",
+            alignItems: "center",
+            gap: 18,
+            transform: `scale(${0.9 + ctaPop * 0.1})`,
+          }}
+        >
+          <div
+            style={{
+              backgroundColor: "rgba(184, 59, 50, 0.95)",
+              color: "#faf6ed",
+              padding: "16px 42px",
+              borderRadius: 999,
+              fontSize: 40,
+              fontWeight: 800,
+              fontFamily: "Georgia, 'DejaVu Serif', serif",
+              border: "4px solid #e8cf95",
+              boxShadow: "0 14px 36px rgba(0,0,0,0.65)",
+            }}
+          >
+            SUBSCRIBE • {brandTag || "@PanchamDocs"}
+          </div>
+          <div style={{ display: "flex", gap: 20 }}>
+            <div style={{ backgroundColor: "#2f6f5e", color: "#faf6ed", padding: "12px 32px", borderRadius: 14, fontSize: 32, fontWeight: 800, border: "3px solid #e8cf95" }}>
+              COMMENT YES
+            </div>
+            <div style={{ backgroundColor: "rgba(35, 31, 43, 0.92)", color: "#faf6ed", padding: "12px 32px", borderRadius: 14, fontSize: 32, fontWeight: 800, border: "3px solid #e8cf95" }}>
+              OR NO
+            </div>
+          </div>
+        </div>
+      ) : null}
 
-        {/* Main & Optional Secondary Paper-Cutout Characters */}
-        <StoryCharacter
-          kind={mainChar}
-          x={(hasTwo ? 310 : prop !== "none" ? 390 : 540) + walkShift}
-          y={1460 + fallDrop}
-          scale={(sceneIdx === 0 ? 2.15 : 1.65) * (0.94 + pop * 0.06)}
-          facing="right"
-          pose={pose}
-          t={t}
-        />
-
-        {hasTwo ? (
-          <StoryCharacter
-            kind={secChar}
-            x={770}
-            y={1465}
-            scale={1.55 * (0.94 + pop * 0.06)}
-            facing="left"
-            pose={pose === "shock" ? "laugh" : "idle"}
-            t={t}
-            phase={1.3}
-          />
-        ) : null}
-
-        {/* Final Scene Subscribe + YES/NO Comment Plaque */}
-        {isCta ? (
-          <g transform={`translate(540, 950) scale(${0.9 + pop * 0.1})`}>
-            <rect x={-310} y={-68} width={620} height={106} rx={53} fill="#b83b32" stroke="#e8cf95" strokeWidth={5} />
-            <text x={0} y={2} textAnchor="middle" fill="#faf6ed" fontSize={38} fontWeight="bold" letterSpacing={2.5} fontFamily="Georgia, serif">
-              SUBSCRIBE • {brandTag || "@PanchamDocs"}
-            </text>
-            <rect x={-250} y={66} width={235} height={74} rx={16} fill="#2f6f5e" stroke="#e8cf95" strokeWidth={3.5} />
-            <text x={-132} y={114} textAnchor="middle" fill="#faf6ed" fontSize={32} fontWeight="bold">COMMENT YES</text>
-            <rect x={15} y={66} width={235} height={74} rx={16} fill="#312d3c" stroke="#e8cf95" strokeWidth={3.5} />
-            <text x={132} y={114} textAnchor="middle" fill="#faf6ed" fontSize={32} fontWeight="bold">OR NO</text>
-          </g>
-        ) : null}
-
-        <rect x={0} y={0} width={1080} height={1920} fill="none" stroke="#120f17" strokeWidth={38} opacity={0.45} />
-      </svg>
-
-      {/* Editorial Serif Captions (No White Box) */}
+      {/* Editorial Serif Karaoke Captions (No White Box) */}
       {activeCap ? (
-        <div style={{ position: "absolute", top: 520, left: 60, right: 60, display: "flex", flexDirection: "column", alignItems: "center", gap: 14 }}>
+        <div style={{ position: "absolute", bottom: 370, left: 60, right: 60, display: "flex", flexDirection: "column", alignItems: "center", gap: 14 }}>
           <div
             style={{
               display: "flex",
@@ -166,7 +209,7 @@ export const MoneyTrapShort3D: React.FC<ShortProps> = ({
               gap: 18,
               maxWidth: 940,
               fontFamily: "Georgia, 'DejaVu Serif', serif",
-              textShadow: "0 4px 18px rgba(0, 0, 0, 0.92), 0 2px 4px rgba(0, 0, 0, 0.95)",
+              textShadow: "0 5px 20px rgba(0, 0, 0, 0.96), 0 2px 5px rgba(0, 0, 0, 0.98)",
             }}
           >
             {(activeCap.words && activeCap.words.length > 0
@@ -178,10 +221,10 @@ export const MoneyTrapShort3D: React.FC<ShortProps> = ({
                 <span
                   key={idx}
                   style={{
-                    fontSize: isActive ? 66 : 60,
+                    fontSize: isActive ? 68 : 62,
                     fontWeight: 700,
-                    letterSpacing: 1.8,
-                    color: isActive ? "#6ee7d8" : "#f7f2e7",
+                    letterSpacing: 1.6,
+                    color: isActive ? "#6ee7d8" : "#faf6ed",
                   }}
                 >
                   {w.word.toUpperCase()}
@@ -189,30 +232,8 @@ export const MoneyTrapShort3D: React.FC<ShortProps> = ({
               );
             })}
           </div>
-          <div style={{ fontFamily: "Georgia, 'DejaVu Serif', serif", fontSize: 24, color: "rgba(232, 207, 149, 0.48)", letterSpacing: 1.5 }}>
+          <div style={{ fontFamily: "Georgia, 'DejaVu Serif', serif", fontSize: 24, color: "rgba(232, 207, 149, 0.65)", letterSpacing: 1.5, textShadow: "0 2px 8px rgba(0,0,0,0.9)" }}>
             {brandTag || "@PanchamDocs"}
-          </div>
-        </div>
-      ) : null}
-
-      {t <= 2.3 && hookHeadline ? (
-        <div style={{ position: "absolute", top: 110, left: 70, right: 70, display: "flex", justifyContent: "center" }}>
-          <div
-            style={{
-              backgroundColor: "rgba(35, 31, 43, 0.88)",
-              color: "#f3d284",
-              padding: "14px 28px",
-              borderRadius: 12,
-              fontSize: 34,
-              fontWeight: 700,
-              fontFamily: "Georgia, 'DejaVu Serif', serif",
-              textAlign: "center",
-              letterSpacing: 1.5,
-              border: "2.5px solid #d4a44a",
-              boxShadow: "0 10px 28px rgba(0, 0, 0, 0.55)",
-            }}
-          >
-            {hookHeadline.toUpperCase()}
           </div>
         </div>
       ) : null}
