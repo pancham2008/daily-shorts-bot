@@ -1,21 +1,28 @@
 {
-  "updated_at": "2026-11-22T22:12:42.154474+00:00",
-  "total_videos": 1,
-  "total_views": 275,
-  "total_likes": 7,
+  "updated_at": "2026-11-23T04:27:54.412830+00:00",
+  "total_videos": 2,
+  "total_views": 830,
+  "total_likes": 20,
   "total_comments": 0,
   "best_video_type": "retail_pricing_trap",
-  "today_video_type": "retail_pricing_trap",
+  "today_video_type": "tech_app_dark_pattern",
   "best_hook_style": "dollar_shock",
-  "today_hook_style": "shock_revelation",
+  "today_hook_style": "brand_expose",
   "latest_ai_critique": "Initial baseline strategy.",
   "next_experiment": "Test a jaw-dropping everyday hidden fee receipt breakdown.",
   "top_performing": [
     {
       "topic": "Video Doorbell Subscription Trap",
       "video_type": "",
-      "views": 275,
-      "likes": 7,
+      "views": 828,
+      "likes": 20,
+      "comments": 0
+    },
+    {
+      "topic": "Shrinkflation Receipt Breakdown",
+      "video_type": "retail_pricing_trap",
+      "views": 2,
+      "likes": 0,
       "comments": 0
     }
   ]
