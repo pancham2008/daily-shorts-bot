@@ -7,7 +7,7 @@
   "voice_pitch": "+0Hz",
   "privacy_status": "public",
   "unlisted_wait_minutes": 12,
-  "category_id": "27",
+  "category_id": "24",
   "made_for_kids": false,
   "gemini_model": "gemini-2.5-flash",
   "comment_moderation": {
@@ -59,7 +59,7 @@
   },
   "quality_manager": {
     "max_attempts": 3,
-    "min_score": 7.5
+    "min_score": 8.5
   },
   "ceo_agent": {
     "enabled": true,
@@ -68,5 +68,6 @@
     "min_views_threshold": 100,
     "flop_action": "private",
     "max_actions_per_run": 3
-  }
+  },
+  "publish_ist_hour": 6
 }
