@@ -1,4 +1,4 @@
-"""Generate a word-to-word Modern Marionette Paper-Cutout Storyboard & USA Short Script via Groq Free Tier."""
+"""Generate a tightly paced (95-118 words, 38-52s) Modern Marionette Paper-Cutout Storyboard & USA Short Script via Groq Free Tier."""
 
 from __future__ import annotations
 
@@ -77,7 +77,7 @@ def _call_groq(api_key: str, prompt: str) -> dict[str, Any]:
                     "messages": [
                         {
                             "role": "system",
-                            "content": "You are a viral USA animated storyteller directing a modern paper-cutout marionette Short. Return ONLY one compact, valid JSON object with no markdown.",
+                            "content": "You are a viral USA animated storyteller directing a crisp 42-second modern paper-cutout marionette Short. Return ONLY one compact, valid JSON object with no markdown.",
                         },
                         {"role": "user", "content": prompt},
                     ],
@@ -91,7 +91,7 @@ def _call_groq(api_key: str, prompt: str) -> dict[str, Any]:
                 headers={
                     "Authorization": f"Bearer {api_key}",
                     "Content-Type": "application/json",
-                    "User-Agent": "daily-shorts-bot/6.0",
+                    "User-Agent": "daily-shorts-bot/7.1",
                 },
                 method="POST",
             )
@@ -184,6 +184,39 @@ def normalize_scenes(raw_scenes: Any) -> list[dict[str, Any]]:
     return cleaned
 
 
+def _enforce_word_budget(scenes: list[dict[str, Any]], max_words: int = 122) -> list[dict[str, Any]]:
+    """Ensure total spoken words stay under 122 (~48s max) so YouTube Shorts NEVER exceed 60 seconds."""
+    total = sum(len(s.get("narration", "").split()) for s in scenes)
+    if total <= max_words:
+        return scenes
+
+    logger.warning("Script too long (%d words > %d) — trimming verbose middle lines to stay under 55s.", total, max_words)
+    # Trim second sentences from middle scenes (preserving Scene 1 hook and final CTA scene)
+    for i in range(1, len(scenes) - 1):
+        if total <= max_words:
+            break
+        narr = scenes[i].get("narration", "").strip()
+        parts = re.split(r"(?<=[.!?])\s+", narr)
+        if len(parts) > 1:
+            kept = parts[0].strip()
+            removed = len(narr.split()) - len(kept.split())
+            scenes[i]["narration"] = kept
+            total -= removed
+
+    # If still over budget, trim per-scene word cap on middle scenes cleanly
+    if total > max_words:
+        for i in range(1, len(scenes) - 1):
+            if total <= max_words:
+                break
+            words = scenes[i].get("narration", "").split()
+            if len(words) > 14:
+                trimmed = " ".join(words[:14]).rstrip(",;:") + "."
+                total -= len(words) - 14
+                scenes[i]["narration"] = trimmed
+
+    return scenes
+
+
 def generate_short_script(
     config: dict[str, Any],
     used_topics: list[str],
@@ -215,13 +248,12 @@ Previously used topics (NEVER repeat):
 {avoid_block}
 
 MANDATORY RULES:
-1. Build 8 to 9 sequential scenes in "scenes". Each scene's "narration" is 1-2 short, dramatic spoken sentences (total across all scenes: 115 to 140 spoken words).
-2. Internally brainstorm 5 different pattern-interrupt hooks, pick the SINGLE sharpest 2-second hook for Scene 1, and NEVER repeat clichés or say "Hey guys".
-2b. Label clearly if a dollar example is an illustrative consumer scenario vs a verified reported fee; never invent fake statistics.
-3. Middle scenes expose the hidden pricing/tech/finance trap with real US dollar figures ($ signs always included).
-4. Final scene MUST end with a YES/NO comment question + Subscribe CTA.
+1. Build 8 sequential scenes in "scenes". Each scene's "narration" is ONLY 1 short, punchy sentence (11 to 15 words per scene). STRICT TOTAL WORD COUNT: 95 to 118 spoken words (MUST stay under 50 seconds!).
+2. Internally brainstorm 5 different pattern-interrupt hooks, pick the SINGLE sharpest 2-second hook for Scene 1, and NEVER say "Hey guys" or "In this video".
+3. Middle scenes expose the hidden pricing/tech/finance trap with clear US dollar figures ($ signs always included); clearly distinguish illustrative examples from verified reported fees.
+4. Final scene MUST end with a punchy YES/NO comment question + Subscribe CTA.
 5. Choose "scene_type" from: {", ".join(VALID_SCENE_TYPES)} (never repeat the same scene_type twice in a row; final scene MUST be "cta_finale").
-6. Choose "setting" matching THIS topic: one of {", ".join(VALID_SETTINGS)} (use "cafe" for coffee/food topics, "bank_street" for finance/bank/fees, "mall" for retail, "airport" for travel, "tech_office" for apps/subscriptions).
+6. Choose "setting" matching THIS topic: one of {", ".join(VALID_SETTINGS)}.
 7. "items": ONLY for "receipt_reveal" or "phone_checkout", include 3 short strings like ["LATTE: $5.00", "CUP FEE: +$1.25", "TOTAL: $7.25"] matching THIS exact story; else [].
 8. "sources": 1-2 short factual source strings.
 9. "description": 2 punchy sentences + the comment question + 12 to 15 hashtags.
@@ -253,6 +285,8 @@ Each item in "scenes" has keys: "scene_type", "setting", "narration", "items".
     scenes, math_warnings = verify_and_fix_scene_math(normalize_scenes(data.get("scenes")))
     for mw in math_warnings:
         logger.warning("MathVerifier: %s", mw)
+    scenes = _enforce_word_budget(scenes, max_words=122)
+
     combined_script = " ".join(s["narration"] for s in scenes if s.get("narration")).strip() or str(data.get("script", "")).strip()
     if not combined_script:
         raise ValueError("No narration text found in scenes.")
