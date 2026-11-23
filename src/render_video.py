@@ -171,7 +171,7 @@ def render_short_video(
         "MoneyTrapShort3D",
         str(output_mp4.resolve()),
         f"--props={props_file.resolve()}",
-        "--gl=swiftshader",
+        "--gl=angle",
     ]
     print(f"      [Remotion 3D] Rendering {duration:.1f}s 3D WebGL Short via Three.js...")
     subprocess.run(cmd, cwd=str(remotion_dir), check=True)
