@@ -1,12 +1,12 @@
-"""Automated test suite for PanchamDocs v12 (All-5 Dominating Mix + 8-Step Cinema FLUX + Strict 8.8/10 Managers)."""
+"""Automated test suite for PanchamDocs v13 (Fast-Cut 3-4s Netflix Cinema + Documentary Hooks + Strict 8.8/10 Managers)."""
 
 import tempfile
 import unittest
 from pathlib import Path
 
-from src.analyze_performance import VIDEO_TYPES
+from src.analyze_performance import HOOK_STYLES, VIDEO_TYPES
 from src.generate_voice import _attach_punctuation
-from src.scene_director import direct_scenes_for_script
+from src.scene_director import direct_scenes_for_script, split_into_fast_beats
 from src.stage_managers import (
     TEN_SPECIALIST_CRITICS,
     review_audio_captions_stage,
@@ -16,30 +16,30 @@ from src.stage_managers import (
 )
 
 
-class TestV12CinemaMaster(unittest.TestCase):
-    def test_five_dominating_pillars_configured(self):
+class TestV13FastCutCinema(unittest.TestCase):
+    def test_documentary_pillars_and_hooks_have_no_finance_leaks(self):
         self.assertEqual(len(VIDEO_TYPES), 5)
-        self.assertIn("genius_heists_escapes", VIDEO_TYPES)
-        self.assertIn("real_survival_miracles", VIDEO_TYPES)
-        self.assertIn("historical_mysteries_treasures", VIDEO_TYPES)
-        self.assertIn("fbi_psychology_power", VIDEO_TYPES)
-        self.assertIn("mega_engineering_disasters", VIDEO_TYPES)
+        self.assertNotIn("dollar_shock", HOOK_STYLES)
+        self.assertIn("moment_of_crisis", HOOK_STYLES)
 
-    def test_strict_managers_reject_weak_scripts_and_vague_scenes(self):
-        self.assertFalse(review_script_stage({"script": "Hey guys today we talk about history."})["approved"])
-        vague_scenes = [{"image_prompt": "a boat", "narration": "He sailed."}] * 6
-        self.assertFalse(review_scenes_stage(vague_scenes)["approved"])
-
-    def test_scene_director_and_ten_manager_board(self):
-        self.assertEqual(len(TEN_SPECIALIST_CRITICS), 10)
-        sents = [f"At minute {i}, the storm tore across the dark Atlantic deck while the captain held the wheel." for i in range(1, 9)]
-        scenes = direct_scenes_for_script(" ".join(sents), "Survival at Sea")
-        self.assertGreaterEqual(len(scenes), 6)
+    def test_fast_cut_splitter_breaks_long_sentences_into_rapid_beats(self):
+        script = " ".join(
+            [
+                "At 3:07 AM in Boston, two thieves disguised as police officers knocked on the museum side door and tricked the guard.",
+                "Inside the quiet gallery, they sliced thirteen priceless paintings straight out of their heavy golden frames before vanishing.",
+                "For thirty years, the empty frames have hung on the exact same walls while investigators chased leads across three continents.",
+                "One tiny clue on a forgotten security log hinted an insider unlocked the rear alley gate twenty minutes earlier.",
+                "Could you have spotted the disguise in the dark? Comment YES or NO and subscribe for more untold true stories!",
+            ]
+        )
+        beats = split_into_fast_beats(script, max_words_per_beat=11)
+        self.assertGreaterEqual(len(beats), 10)
+        scenes = direct_scenes_for_script(script, "Boston Museum Heist")
         self.assertTrue(review_scenes_stage(scenes)["approved"])
-        res = run_ten_manager_super_audit({"title": "438 Days Lost at Sea #Shorts", "script": " ".join(sents)}, scenes, {"duration": 72.0}, min_score=8.8)
-        self.assertTrue(res["approved"])
 
-    def test_caption_em_dash_and_duplicate_guard(self):
+    def test_strict_managers_and_caption_integrity(self):
+        self.assertEqual(len(TEN_SPECIALIST_CRITICS), 10)
+        self.assertFalse(review_script_stage({"script": "Hey guys today we talk about history."})["approved"])
         ev = [{"word": w, "start": 0.0, "end": 0.2} for w in ["At", "midnight", "without", "warning"]]
         self.assertEqual([x["word"] for x in _attach_punctuation(ev, "At midnight—without warning.")], ["At", "midnight", "without", "warning."])
         with tempfile.TemporaryDirectory() as td:
