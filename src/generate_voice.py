@@ -1,13 +1,16 @@
 """Generate free neural voiceover MP3 + sentence-clean word-level karaoke timings via edge-tts."""
 
+from __future__ import annotations
+
 import asyncio
-import json
 import re
 import subprocess
 from pathlib import Path
 from typing import Any
 
-import edge_tts
+from src.utils import atomic_write_json, get_logger
+
+logger = get_logger("voiceover")
 
 FALLBACK_VOICES = [
     "en-US-AndrewMultilingualNeural",
@@ -15,6 +18,11 @@ FALLBACK_VOICES = [
     "en-US-GuyNeural",
     "en-US-ChristopherNeural",
 ]
+
+EMPHASIS_WORDS = {
+    "FREE", "TRAP", "HIDDEN", "FEE", "FEES", "SCAM", "TRICK", "STOP",
+    "NEVER", "WAIT", "SECRET", "SUBSCRIBE", "YES", "NO", "TOTAL", "EXTRA",
+}
 
 
 def _probe_duration(audio_path: Path) -> float:
@@ -28,24 +36,42 @@ def _probe_duration(audio_path: Path) -> float:
     return max(2.0, float(out))
 
 
+def _is_emphasized(word: str) -> bool:
+    w = word.strip()
+    if "$" in w or "%" in w:
+        return True
+    clean = re.sub(r"[^A-Za-z]", "", w).upper()
+    return clean in EMPHASIS_WORDS
+
+
 def _fallback_word_timings(script_text: str, duration: float) -> list[dict[str, Any]]:
     tokens = [w for w in re.split(r"\s+", script_text.strip()) if w]
     if not tokens:
         return []
-    weights = [max(2, len(re.sub(r"[^A-Za-z0-9]", "", w))) + (2.5 if w.endswith((".", "!", "?")) else 0.0) for w in tokens]
+    weights = [
+        max(2, len(re.sub(r"[^A-Za-z0-9]", "", w))) + (2.5 if w.endswith((".", "!", "?")) else 0.0)
+        for w in tokens
+    ]
     total_w = sum(weights) or 1.0
     cur = 0.05
     usable = max(1.0, duration - 0.12)
     events: list[dict[str, Any]] = []
     for tok, wt in zip(tokens, weights):
         dur = usable * (wt / total_w)
-        events.append({"word": tok, "start": round(cur, 3), "end": round(cur + dur, 3)})
+        events.append(
+            {
+                "word": tok,
+                "start": round(cur, 3),
+                "end": round(cur + dur, 3),
+                "emphasis": _is_emphasized(tok),
+            }
+        )
         cur += dur
     return events
 
 
 def _attach_punctuation(word_events: list[dict[str, Any]], script_text: str) -> list[dict[str, Any]]:
-    """Preserve sentence-ending punctuation from original script on edge-tts WordBoundary tokens."""
+    """Preserve sentence-ending punctuation & dollar signs from original script on edge-tts WordBoundary tokens."""
     script_tokens = [w for w in re.split(r"\s+", script_text.strip()) if w]
     s_idx = 0
     for ev in word_events:
@@ -56,6 +82,7 @@ def _attach_punctuation(word_events: list[dict[str, Any]], script_text: str) -> 
                 ev["word"] = script_tokens[look]
                 s_idx = look + 1
                 break
+        ev["emphasis"] = _is_emphasized(ev["word"])
     return word_events
 
 
@@ -67,6 +94,8 @@ def group_words_into_captions(
     bucket: list[dict[str, Any]] = []
 
     for ev in word_events:
+        if "emphasis" not in ev:
+            ev = dict(ev, emphasis=_is_emphasized(ev["word"]))
         bucket.append(ev)
         w = ev["word"].strip()
         ends_sentence = w.endswith((".", "!", "?", ";"))
@@ -103,6 +132,8 @@ async def _synthesize_once(
     pitch: str,
     mp3_path: Path,
 ) -> list[dict[str, Any]]:
+    import edge_tts
+
     communicate = edge_tts.Communicate(
         text=text,
         voice=voice,
@@ -137,7 +168,7 @@ def generate_voiceover(
     mp3_path: Path,
     captions_json_path: Path,
     voice: str = "en-US-AndrewMultilingualNeural",
-    rate: str = "+7%",
+    rate: str = "+6%",
     pitch: str = "+0Hz",
     max_words_per_caption: int = 3,
 ) -> list[dict[str, Any]]:
@@ -149,23 +180,21 @@ def generate_voiceover(
     for cand in candidates:
         try:
             word_events = asyncio.run(_synthesize_once(script_text, cand, rate, pitch, mp3_path))
+            logger.info("Synthesized voiceover with %s (%d word timings)", cand, len(word_events))
             break
         except Exception as exc:
             last_err = exc
-            print(f"      [TTS Warning] Voice {cand} failed ({exc}); trying fallback...")
+            logger.warning("Voice %s failed (%s); trying fallback...", cand, exc)
     else:
         raise RuntimeError(f"All edge-tts voices failed: {last_err}")
 
     if word_events:
         word_events = _attach_punctuation(word_events, script_text)
     else:
-        print("      [TTS Info] WordBoundary empty; using duration-weighted timing fallback.")
+        logger.info("WordBoundary empty; using duration-weighted timing fallback.")
         dur = _probe_duration(mp3_path)
         word_events = _fallback_word_timings(script_text, dur)
 
     captions = group_words_into_captions(word_events, max_words=max_words_per_caption)
-    captions_json_path.write_text(
-        json.dumps(captions, indent=2, ensure_ascii=False) + "\n",
-        encoding="utf-8",
-    )
+    atomic_write_json(captions_json_path, captions, create_backup=False)
     return captions

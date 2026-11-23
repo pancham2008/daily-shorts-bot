@@ -1,4 +1,6 @@
-"""Render a 1080x1920 V10 Cinema 3D Short via Remotion + Three.js (--gl=swangle) with Sentence-Synced Cuts, Twist BGM Drop & Per-Scene SFX."""
+"""Render a 1080x1920 3D WebGL Short via Remotion + Three.js (--gl=swangle) with sidechain BGM, twist drop & per-scene SFX."""
+
+from __future__ import annotations
 
 import json
 import subprocess
@@ -8,6 +10,10 @@ from pathlib import Path
 from typing import Any
 
 import numpy as np
+
+from src.utils import atomic_write_json, get_logger
+
+logger = get_logger("render_3d")
 
 
 def _probe_duration(audio_path: Path) -> float:
@@ -21,7 +27,7 @@ def _probe_duration(audio_path: Path) -> float:
     return max(3.0, float(out))
 
 
-def _sync_scenes_to_sentences(
+def sync_scenes_to_sentences(
     scenes: list[dict[str, Any]],
     captions: list[dict[str, Any]],
     duration: float,
@@ -63,12 +69,13 @@ def _add_sfx(buf: np.ndarray, start_sec: float, clip: np.ndarray, sr: int, gain:
         buf[idx:end] += clip[: end - idx] * gain
 
 
-def _build_sfx_wav(duration: float, scenes: list[dict[str, Any]], out_wav: Path, sr: int = 22050) -> Path:
+def build_sfx_wav(duration: float, scenes: list[dict[str, Any]], out_wav: Path, sr: int = 22050) -> Path:
+    """Synthesize legally clean procedural SFX (whoosh, UI pop, cash ding, stamp thud, alert ping, uplift chime)."""
     n = int((duration + 1.0) * sr)
     buf = np.zeros(n, dtype=np.float32)
-    rng = np.random.default_rng(108)
+    rng = np.random.default_rng(2026)
 
-    # 1. Soft air whoosh (scene transitions)
+    # 1. Soft air whoosh (transitions)
     wn = int(sr * 0.22)
     wt = np.linspace(0.0, 0.22, wn, endpoint=False, dtype=np.float32)
     whoosh = np.convolve(
@@ -82,7 +89,7 @@ def _build_sfx_wav(duration: float, scenes: list[dict[str, Any]], out_wav: Path,
     pt = np.linspace(0.0, 0.07, pn, endpoint=False, dtype=np.float32)
     pop = np.sin(2.0 * np.pi * np.cumsum(260.0 + 480.0 * np.exp(-38.0 * pt)) / float(sr)).astype(np.float32) * np.exp(-30.0 * pt)
 
-    # 3. Metallic cash ding (ONLY for money/price scenes)
+    # 3. Metallic cash ding (money/price scenes only)
     cn = int(sr * 0.34)
     ct = np.linspace(0.0, 0.34, cn, endpoint=False, dtype=np.float32)
     cash = (0.55 * np.sin(2.0 * np.pi * 1567.98 * ct) + 0.35 * np.sin(2.0 * np.pi * 2093.0 * ct)).astype(np.float32) * np.exp(-9.5 * ct)
@@ -105,6 +112,14 @@ def _build_sfx_wav(duration: float, scenes: list[dict[str, Any]], out_wav: Path,
         + 0.35 * np.sin(2.0 * np.pi * 659.25 * rt)
         + 0.3 * np.sin(2.0 * np.pi * 783.99 * rt)
     ).astype(np.float32) * np.exp(-6.5 * rt)
+
+    # Subtle room-tone ambience bed (-38 dB equivalent)
+    ambience = np.convolve(
+        rng.normal(0.0, 0.008, n).astype(np.float32),
+        np.ones(25, dtype=np.float32) / 25.0,
+        mode="same",
+    )
+    buf += ambience
 
     _add_sfx(buf, 0.03, pop, sr, 0.52)
 
@@ -131,12 +146,13 @@ def _build_sfx_wav(duration: float, scenes: list[dict[str, Any]], out_wav: Path,
     return out_wav
 
 
-def _build_warm_bgm_wav(
+def build_warm_bgm_wav(
     duration: float,
     out_wav: Path,
     twist_drop_sec: float | None = None,
     sr: int = 22050,
 ) -> Path:
+    """Synthesize legally original royalty-free investigative synth bed with 0.35s dramatic silence drop."""
     n = int((duration + 1.0) * sr)
     t = np.linspace(0.0, n / float(sr), n, endpoint=False, dtype=np.float32)
     beat = 60.0 / 96.0
@@ -156,7 +172,6 @@ def _build_warm_bgm_wav(
             pad[m] = sum(0.16 * np.sin(2.0 * np.pi * f * tm) for f in notes) * (0.7 + 0.3 * np.sin(np.pi * tm))
     mix = np.convolve(sub + pad * 0.55, np.ones(11, dtype=np.float32) / 11.0, mode="same")
 
-    # 0.35s dramatic BGM silence drop right before the twist reveal
     if twist_drop_sec is not None and 2.0 < twist_drop_sec < duration - 2.0:
         d_start = int(max(0.0, twist_drop_sec - 0.35) * sr)
         d_end = int(min(duration, twist_drop_sec) * sr)
@@ -178,6 +193,36 @@ def _build_warm_bgm_wav(
     return out_wav
 
 
+def validate_rendered_video(video_path: Path) -> dict[str, Any]:
+    """Verify rendered MP4 exists, has non-trivial size, valid video+audio streams, and Shorts-compatible duration."""
+    if not video_path.exists():
+        raise FileNotFoundError(f"Rendered video missing: {video_path}")
+    size_bytes = video_path.stat().st_size
+    if size_bytes < 50_000:
+        raise ValueError(f"Rendered video is too small ({size_bytes} bytes) — likely corrupt.")
+
+    raw = subprocess.check_output(
+        [
+            "ffprobe", "-v", "error",
+            "-show_entries", "format=duration:stream=codec_type,width,height",
+            "-of", "json", str(video_path),
+        ],
+        text=True,
+    )
+    info = json.loads(raw)
+    streams = info.get("streams", [])
+    has_video = any(s.get("codec_type") == "video" for s in streams)
+    has_audio = any(s.get("codec_type") == "audio" for s in streams)
+    duration = float(info.get("format", {}).get("duration", 0.0))
+
+    if not has_video or not has_audio:
+        raise ValueError(f"Rendered video missing stream (video={has_video}, audio={has_audio}).")
+    if duration < 5.0 or duration > 61.0:
+        raise ValueError(f"Rendered Short duration out of bounds: {duration:.2f}s (expected 5-60s).")
+
+    return {"size_bytes": size_bytes, "duration": round(duration, 2), "has_video": has_video, "has_audio": has_audio}
+
+
 def render_short_video(
     audio_path: Path,
     captions: list[dict[str, Any]],
@@ -187,6 +232,7 @@ def render_short_video(
     brand_tag: str,
     scenes: list[dict[str, Any]] | None = None,
     bgm_volume: float = 0.16,
+    gl_renderer: str = "swangle",
     **kwargs: Any,
 ) -> Path:
     output_mp4.parent.mkdir(parents=True, exist_ok=True)
@@ -197,12 +243,9 @@ def render_short_video(
 
     duration = _probe_duration(audio_path)
     raw_scenes = scenes or [{"visual": "puppet_hook", "env": "city_night", "items": []}]
-    synced_scenes = _sync_scenes_to_sentences(raw_scenes, captions, duration)
-
-    # Dramatic BGM silence drop right before Scene 3 (the twist reveal)
+    synced_scenes = sync_scenes_to_sentences(raw_scenes, captions, duration)
     twist_drop_sec = float(synced_scenes[2]["startSec"]) if len(synced_scenes) >= 4 else None
 
-    # 1. Mix Voice + Sidechain-Ducked BGM + Distinct Per-Scene SFX
     repo_bgm = repo_root / "bgm.mp3"
     tmp_bgm = None
     if repo_bgm.exists():
@@ -210,11 +253,11 @@ def render_short_video(
     else:
         tmp_bgm = tempfile.NamedTemporaryFile(suffix=".wav", delete=False)
         tmp_bgm.close()
-        bgm_in = _build_warm_bgm_wav(duration, Path(tmp_bgm.name), twist_drop_sec=twist_drop_sec)
+        bgm_in = build_warm_bgm_wav(duration, Path(tmp_bgm.name), twist_drop_sec=twist_drop_sec)
 
     tmp_sfx = tempfile.NamedTemporaryFile(suffix=".wav", delete=False)
     tmp_sfx.close()
-    sfx_in = _build_sfx_wav(duration, synced_scenes, Path(tmp_sfx.name))
+    sfx_in = build_sfx_wav(duration, synced_scenes, Path(tmp_sfx.name))
 
     mixed_audio = public_dir / "mixed_audio.mp3"
     try:
@@ -246,7 +289,6 @@ def render_short_video(
         if Path(tmp_sfx.name).exists():
             Path(tmp_sfx.name).unlink(missing_ok=True)
 
-    # 2. Write props JSON and invoke Remotion + Three.js 3D renderer with --gl=swangle
     props = {
         "durationSec": duration,
         "audioUrl": "mixed_audio.mp3",
@@ -256,7 +298,7 @@ def render_short_video(
         "captions": captions,
     }
     props_file = remotion_dir / "render_props.json"
-    props_file.write_text(json.dumps(props, ensure_ascii=False), encoding="utf-8")
+    atomic_write_json(props_file, props, create_backup=False)
 
     cmd = [
         "npx",
@@ -266,8 +308,10 @@ def render_short_video(
         "MoneyTrapShort3D",
         str(output_mp4.resolve()),
         f"--props={props_file.resolve()}",
-        "--gl=swangle",
+        f"--gl={gl_renderer}",
     ]
-    print(f"      [Remotion V10 Cinema 3D] Rendering {duration:.1f}s 3D Short via Three.js (--gl=swangle)...")
+    logger.info("Rendering %.1fs 1080x1920 3D WebGL Short via Remotion + Three.js (--gl=%s)...", duration, gl_renderer)
     subprocess.run(cmd, cwd=str(remotion_dir), check=True)
+    meta = validate_rendered_video(output_mp4)
+    logger.info("Validated rendered Short: %.2fs, %.2f MB", meta["duration"], meta["size_bytes"] / (1024 * 1024))
     return output_mp4

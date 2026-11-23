@@ -1,40 +1,74 @@
-"""Automatically read unanswered viewer comments/questions on recent Shorts and post engaging AI replies."""
+"""Moderated AI Comment Manager: spam filtering, high-risk safety guardrails, concise natural replies, atomic tracking."""
+
+from __future__ import annotations
 
 import json
 import os
+import re
 import urllib.request
 from pathlib import Path
 from typing import Any
 
+from src.utils import atomic_write_json, get_logger, redact_secrets, safe_read_json
+
+logger = get_logger("comments")
+
+SPAM_PATTERNS = [
+    re.compile(r"https?://|www\.|t\.me/|wa\.me/|bit\.ly/|tinyurl\.", re.IGNORECASE),
+    re.compile(r"\b(whatsapp|telegram|crypto|forex|binary\s+options|dm\s+me|invest\s+now|cashapp|free\s+gift)\b", re.IGNORECASE),
+    re.compile(r"\b(check\s+my\s+channel|sub\s+for\s+sub|sub4sub|pinned\s+comment|contact\s+\+?\d{7,})\b", re.IGNORECASE),
+]
+
+HIGH_RISK_PATTERNS = [
+    re.compile(r"\b(kill\s+yourself|suicide|self[\-\s]?harm|die\b|bomb|shoot|threat|lawsuit|sue\s+you|lawyer|defamation)\b", re.IGNORECASE),
+    re.compile(r"\b(api\s*key|password|token|secret|credentials|address|phone\s+number|ssn)\b", re.IGNORECASE),
+]
+
+
+def classify_comment(text: str) -> str:
+    """Classify a viewer comment as 'spam', 'high_risk', 'question', or 'normal'."""
+    t = str(text or "").strip()
+    if len(t) < 2:
+        return "spam"
+    for pat in HIGH_RISK_PATTERNS:
+        if pat.search(t):
+            return "high_risk"
+    for pat in SPAM_PATTERNS:
+        if pat.search(t):
+            return "spam"
+    if "?" in t or re.match(r"^(how|why|what|when|where|can|does|is|are|do)\b", t.lower()):
+        return "question"
+    return "normal"
+
 
 def _load_replied(path: Path) -> set[str]:
-    if not path.exists():
-        return set()
-    return set(json.loads(path.read_text(encoding="utf-8")).get("replied_ids", []))
+    data = safe_read_json(path, {"replied_ids": []})
+    return set(data.get("replied_ids", []))
 
 
 def _save_replied(path: Path, ids: set[str]) -> None:
-    path.write_text(json.dumps({"replied_ids": sorted(ids)[-500:]}, indent=2) + "\n", encoding="utf-8")
+    atomic_write_json(path, {"replied_ids": sorted(ids)[-500:]})
 
 
 def _draft_reply_via_groq(video_title: str, commenter: str, comment_text: str) -> str:
     api_key = os.environ.get("GEMINI_API_KEY", "").strip()
     if not api_key.startswith("gsk_"):
-        return "Great point! Thanks for watching — subscribe for more hidden money traps every day!"
+        return "Appreciate you chiming in — glad this breakdown was helpful!"
 
     prompt = (
-        f"You are the friendly, sharp creator of a USA money-psychology YouTube Shorts channel.\n"
+        f"You are the helpful creator of @PanchamDocs, a USA consumer money-psychology YouTube Shorts channel.\n"
         f"Video title: {video_title}\n"
         f"Viewer ({commenter}) commented: {comment_text}\n\n"
-        f"Write a short, warm, engaging reply (1-2 sentences, max 180 chars). "
-        f"If they asked a question, answer it directly and clearly. Never sound robotic or spammy. Return ONLY the reply text."
+        f"Write a natural, concise reply (1-2 sentences, max 170 chars). "
+        f"Answer genuine questions clearly without making unsupported legal/financial claims. "
+        f"Never reveal private details or sound robotic. Return ONLY the reply text."
     )
     payload = json.dumps(
         {
             "model": "openai/gpt-oss-20b",
             "messages": [{"role": "user", "content": prompt}],
             "temperature": 0.7,
-            "max_tokens": 120,
+            "max_tokens": 110,
         }
     ).encode("utf-8")
     req = urllib.request.Request(
@@ -43,24 +77,27 @@ def _draft_reply_via_groq(video_title: str, commenter: str, comment_text: str) -
         headers={
             "Authorization": f"Bearer {api_key}",
             "Content-Type": "application/json",
-            "User-Agent": "daily-shorts-bot/8.0",
+            "User-Agent": "daily-shorts-bot/2.0",
         },
         method="POST",
     )
     try:
         with urllib.request.urlopen(req, timeout=25) as resp:
             body = json.loads(resp.read().decode("utf-8"))
-            txt = body["choices"][0]["message"]["content"].strip().strip('"')
-            return txt[:240] if txt else "Thanks for sharing! Subscribe so you never fall for these traps again!"
+            txt = redact_secrets(body["choices"][0]["message"]["content"].strip().strip('"'))
+            return txt[:220] if txt else "Thanks for sharing your take — stay sharp out there!"
     except Exception:
-        return "Great catch! Thanks for watching — hit subscribe for more hidden traps every morning!"
+        return "Good catch! Thanks for watching and sharing your perspective."
 
 
 def auto_reply_recent_comments(
-    videos: list[dict[str, Any]], replied_path: Path, max_replies_per_run: int = 8
+    videos: list[dict[str, Any]],
+    replied_path: Path,
+    max_replies_per_run: int = 8,
+    enabled: bool = True,
 ) -> list[str]:
-    """Reply to up to max_replies_per_run new viewer comments on the 6 most recent Shorts. Returns list of viewer questions for strategy learning."""
-    if not videos:
+    """Reply safely to genuine comments on recent Shorts while skipping spam and high-risk comments."""
+    if not enabled or not videos:
         return []
     cid = os.environ.get("YOUTUBE_CLIENT_ID", "").strip()
     csec = os.environ.get("YOUTUBE_CLIENT_SECRET", "").strip()
@@ -83,12 +120,13 @@ def auto_reply_recent_comments(
         creds.refresh(Request())
         yt = build("youtube", "v3", credentials=creds)
     except Exception as exc:
-        print(f"      [Comments] Auth skipped: {exc}")
+        logger.warning("Comment auth skipped: %s", exc)
         return []
 
     replied_ids = _load_replied(replied_path)
     replies_sent = 0
     viewer_questions: list[str] = []
+    sent_texts: set[str] = set()
 
     for v in videos[-6:]:
         vid = v.get("video_id", "")
@@ -97,8 +135,7 @@ def auto_reply_recent_comments(
         try:
             resp = yt.commentThreads().list(part="snippet", videoId=vid, maxResults=10, order="time").execute()
         except Exception as exc:
-            # Usually means OAuth token needs youtube.force-ssl scope — gracefully skip without failing upload!
-            print(f"      [Comments] Skipped (add youtube.force-ssl scope to enable auto-replies): {exc}")
+            logger.warning("Comment listing skipped (requires youtube.force-ssl scope): %s", exc)
             return viewer_questions
 
         for item in resp.get("items", []):
@@ -110,22 +147,31 @@ def auto_reply_recent_comments(
             sn = item["snippet"]["topLevelComment"]["snippet"]
             text = str(sn.get("textDisplay", "")).strip()
             author = str(sn.get("authorDisplayName", "Viewer"))
-            if not text:
+
+            label = classify_comment(text)
+            if label in ("spam", "high_risk"):
+                logger.info("Moderation safeguard skipped %s comment %s", label, top_id)
+                replied_ids.add(top_id)
                 continue
-            if "?" in text:
+
+            if label == "question":
                 viewer_questions.append(text[:140])
 
             reply_text = _draft_reply_via_groq(v.get("title", ""), author, text)
+            if reply_text.lower() in sent_texts:
+                reply_text = f"Thanks {author.lstrip('@')} — {reply_text}"
+
             try:
                 yt.comments().insert(
                     part="snippet",
                     body={"snippet": {"parentId": top_id, "textOriginal": reply_text}},
                 ).execute()
                 replied_ids.add(top_id)
+                sent_texts.add(reply_text.lower())
                 replies_sent += 1
-                print(f"      [Comments] Replied to {author}: {reply_text[:60]}...")
+                logger.info("Replied to %s: %s...", author, reply_text[:60])
             except Exception as exc:
-                print(f"      [Comments] Reply insert skipped: {exc}")
+                logger.warning("Reply insert skipped: %s", exc)
                 break
 
     _save_replied(replied_path, replied_ids)

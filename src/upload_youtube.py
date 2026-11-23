@@ -1,17 +1,24 @@
-"""Upload a rendered Short to YouTube: uploads as UNLISTED first, waits 10-15 min for HD/checks, then auto-flips to PUBLIC."""
+"""Hardened YouTube Data API v3 Uploader: validate MP4 -> upload UNLISTED -> wait 12m -> verify processing -> publish PUBLIC."""
+
+from __future__ import annotations
 
 import os
 import time
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-from google.auth.transport.requests import Request
-from google.oauth2.credentials import Credentials
-from googleapiclient.discovery import build
-from googleapiclient.http import MediaFileUpload
+from src.render_video import validate_rendered_video
+from src.utils import get_logger, retry_with_backoff
+
+logger = get_logger("youtube_upload")
 
 
 def get_authenticated_service():
+    from google.auth.transport.requests import Request
+    from google.oauth2.credentials import Credentials
+    from googleapiclient.discovery import build
+
     client_id = os.environ.get("YOUTUBE_CLIENT_ID", "").strip()
     client_secret = os.environ.get("YOUTUBE_CLIENT_SECRET", "").strip()
     refresh_token = os.environ.get("YOUTUBE_REFRESH_TOKEN", "").strip()
@@ -21,7 +28,7 @@ def get_authenticated_service():
             "Missing YouTube OAuth secrets: YOUTUBE_CLIENT_ID, YOUTUBE_CLIENT_SECRET, YOUTUBE_REFRESH_TOKEN."
         )
 
-    # IMPORTANT: Do NOT pass scopes= here so youtube.force-ssl refresh tokens work cleanly
+    # Leave scopes unset so youtube.force-ssl refresh tokens work for upload, status update, analytics & comments.
     creds = Credentials(
         token=None,
         refresh_token=refresh_token,
@@ -33,6 +40,40 @@ def get_authenticated_service():
     return build("youtube", "v3", credentials=creds)
 
 
+def check_duplicate_upload(history: list[dict[str, Any]], topic: str, title: str) -> bool:
+    """Return True if an identical topic or title was already uploaded today (UTC)."""
+    today_prefix = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    t_low = topic.strip().lower()
+    ti_low = title.strip().lower()
+    for item in history:
+        if str(item.get("uploaded_at", "")).startswith(today_prefix):
+            if str(item.get("topic", "")).strip().lower() == t_low or str(item.get("title", "")).strip().lower() == ti_low:
+                return True
+    return False
+
+
+def verify_video_processing(youtube: Any, video_id: str) -> tuple[bool, str]:
+    """Inspect YouTube uploadStatus & processingDetails before flipping from Unlisted to Public."""
+    try:
+        resp = youtube.videos().list(part="status,processingDetails", id=video_id).execute()
+        items = resp.get("items", [])
+        if not items:
+            return False, "video_not_found"
+        st = items[0].get("status", {})
+        proc = items[0].get("processingDetails", {})
+        upload_status = str(st.get("uploadStatus", "unknown")).lower()
+        proc_status = str(proc.get("processingStatus", "unknown")).lower()
+
+        if upload_status in ("failed", "rejected", "deleted"):
+            return False, f"upload_status={upload_status}"
+        if proc_status in ("failed", "terminated"):
+            return False, f"processing_status={proc_status}"
+        return True, f"upload={upload_status}, processing={proc_status}"
+    except Exception as exc:
+        logger.warning("Processing status check returned warning (%s); proceeding cautiously.", exc)
+        return True, "check_unavailable"
+
+
 def upload_short(
     video_path: Path,
     title: str,
@@ -42,9 +83,19 @@ def upload_short(
     category_id: str = "27",
     made_for_kids: bool = False,
     unlisted_wait_minutes: int = 12,
+    history: list[dict[str, Any]] | None = None,
+    topic: str = "",
 ) -> dict[str, Any]:
-    youtube = get_authenticated_service()
+    from googleapiclient.http import MediaFileUpload
 
+    # 1. Pre-upload video integrity verification
+    validate_rendered_video(video_path)
+
+    # 2. Duplicate upload protection
+    if history and check_duplicate_upload(history, topic, title):
+        raise RuntimeError(f"Duplicate upload prevented: '{title}' was already uploaded today.")
+
+    youtube = get_authenticated_service()
     target_privacy = str(privacy_status or "public").strip().lower()
     use_delayed_publish = target_privacy == "public" and unlisted_wait_minutes > 0
     initial_privacy = "unlisted" if use_delayed_publish else target_privacy
@@ -62,45 +113,64 @@ def upload_short(
         },
     }
 
-    media = MediaFileUpload(str(video_path), mimetype="video/mp4", resumable=True)
-    request = youtube.videos().insert(part="snippet,status", body=body, media_body=media)
+    def _do_upload() -> dict[str, Any]:
+        media = MediaFileUpload(str(video_path), mimetype="video/mp4", resumable=True)
+        request = youtube.videos().insert(part="snippet,status", body=body, media_body=media)
+        resp = None
+        while resp is None:
+            _, resp = request.next_chunk()
+        return resp
 
-    response = None
-    while response is None:
-        _, response = request.next_chunk()
-
+    response = retry_with_backoff(_do_upload, retries=2, base_delay=5.0, label="YouTube videos.insert")
     video_id = response.get("id", "")
-    short_url = f"https://www.youtube.com/shorts/{video_id}" if video_id else ""
+    if not video_id:
+        raise RuntimeError("YouTube upload returned no video ID.")
+    short_url = f"https://www.youtube.com/shorts/{video_id}"
     final_privacy = initial_privacy
+    processing_note = "direct_upload"
 
-    if use_delayed_publish and video_id:
-        print(f"      [YouTube] Uploaded as UNLISTED first: {short_url}")
-        print(f"      [YouTube] Holding in UNLISTED for {unlisted_wait_minutes} minutes for HD processing & checks...")
+    if use_delayed_publish:
+        logger.info("Uploaded as UNLISTED first: %s", short_url)
+        logger.info("Holding in UNLISTED for %d minutes for HD processing & platform checks...", unlisted_wait_minutes)
         total_secs = int(unlisted_wait_minutes * 60)
         elapsed = 0
-        step = 120  # log heartbeat every 2 minutes
+        step = 120
         while elapsed < total_secs:
             nap = min(step, total_secs - elapsed)
             time.sleep(nap)
             elapsed += nap
             rem_min = max(0, (total_secs - elapsed) // 60)
             if elapsed < total_secs:
-                print(f"      [YouTube] Still UNLISTED — {rem_min} min remaining before auto-publish...")
+                logger.info("Still UNLISTED — %d min remaining before processing check & publish...", rem_min)
 
-        # Re-authenticate cleanly in case token aged during wait, then flip to PUBLIC
         youtube_pub = get_authenticated_service()
-        youtube_pub.videos().update(
-            part="status",
-            body={
-                "id": video_id,
-                "status": {
-                    "privacyStatus": "public",
-                    "selfDeclaredMadeForKids": bool(made_for_kids),
+        is_ready, processing_note = verify_video_processing(youtube_pub, video_id)
+        if not is_ready:
+            logger.error("Video failed YouTube processing check (%s) — keeping UNLISTED for safety!", processing_note)
+            return {
+                "video_id": video_id,
+                "url": short_url,
+                "privacy_status": "unlisted",
+                "initial_privacy": "unlisted",
+                "unlisted_wait_minutes": unlisted_wait_minutes,
+                "processing_status": processing_note,
+            }
+
+        def _flip_public() -> None:
+            youtube_pub.videos().update(
+                part="status",
+                body={
+                    "id": video_id,
+                    "status": {
+                        "privacyStatus": "public",
+                        "selfDeclaredMadeForKids": bool(made_for_kids),
+                    },
                 },
-            },
-        ).execute()
+            ).execute()
+
+        retry_with_backoff(_flip_public, retries=2, base_delay=3.0, label="YouTube videos.update(public)")
         final_privacy = "public"
-        print(f"      [YouTube] Auto-published to PUBLIC after {unlisted_wait_minutes} min: {short_url}")
+        logger.info("Published to PUBLIC after %d min (%s): %s", unlisted_wait_minutes, processing_note, short_url)
 
     return {
         "video_id": video_id,
@@ -108,4 +178,5 @@ def upload_short(
         "privacy_status": final_privacy,
         "initial_privacy": initial_privacy,
         "unlisted_wait_minutes": unlisted_wait_minutes if use_delayed_publish else 0,
+        "processing_status": processing_note,
     }

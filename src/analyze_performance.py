@@ -1,4 +1,6 @@
-"""Forever Continuous Self-Improving YouTube Analytics Engine: AI Daily Self-Critique + 80/20 Winner/Explore + Viral Part-2."""
+"""Advanced Self-Improving YouTube Analytics Engine: safe JSON backup, engagement scoring, missing-vs-zero metric tracking, 80/20 exploit & Part-2."""
+
+from __future__ import annotations
 
 import json
 import os
@@ -9,41 +11,65 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
+from src.utils import atomic_write_json, get_logger, safe_read_json
+
+logger = get_logger("analytics")
+
 VIDEO_TYPES = {
     "retail_pricing_trap": "Supermarket, coffee shop, mall, or retail pricing trick (decoy pricing, shrinkflation, fake 50% off tags, shelf placement).",
     "tech_app_dark_pattern": "Smartphone app, streaming service, free-trial, or online checkout dark pattern designed to silently drain money.",
-    "travel_airline_scam": "Airline, hotel, Uber, or booking-site hidden fee trap (dynamic pricing, resort fees, fake 'only 2 seats left' urgency).",
-    "brain_psychology_hack": "Surprising behavioral psychology / brain bias trick used by banks, casinos, or big brands to make people overspend.",
-    "smart_loophole_story": "Shocking true-story legal money loophole or corporate backfire where an ordinary person outsmarted a giant company.",
+    "travel_airline_scam": "Airline, hotel, rideshare, or booking-site hidden fee trap (dynamic pricing, resort fees, fake 'only 2 seats left' urgency).",
+    "brain_psychology_hack": "Surprising behavioral psychology / brain bias trick used by banks, stores, or big brands to make people overspend.",
+    "smart_loophole_story": "Verified legal consumer money loophole, refund policy, or corporate fee waiver that helps ordinary Americans save money.",
 }
 
 HOOK_STYLES = {
     "shock_revelation": "Open with a jaw-dropping 'WAIT, WHAT?!' shock fact that makes viewers freeze mid-scroll.",
     "dollar_shock": "Open with a shocking exact US dollar amount the viewer is silently losing without realizing it.",
-    "brand_expose": "Open by calling out a sneaky corporate trick everyone sees every week.",
+    "brand_expose": "Open by calling out a sneaky everyday pricing pattern Americans see every week.",
     "urgent_warning": "Open with an urgent 'STOP doing this before you lose money' warning.",
     "paradox_question": "Open with a wild counterintuitive question that forces the viewer to stay for the answer.",
 }
 
+DEFAULT_STRATEGY: dict[str, Any] = {
+    "iteration": 0,
+    "do_rules": [],
+    "avoid_rules": [],
+    "next_experiment": "",
+    "last_critique": "",
+    "updated_at": "",
+}
+
 
 def load_history(path: Path) -> list[dict[str, Any]]:
-    if not path.exists():
-        return []
-    return list(json.loads(path.read_text(encoding="utf-8")).get("videos", []))
+    data = safe_read_json(path, {"videos": []})
+    return list(data.get("videos", []))
 
 
 def save_history(path: Path, videos: list[dict[str, Any]]) -> None:
-    path.write_text(json.dumps({"videos": videos}, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    atomic_write_json(path, {"videos": videos})
 
 
 def load_strategy_memory(path: Path) -> dict[str, Any]:
-    if not path.exists():
-        return {"iteration": 0, "do_rules": [], "avoid_rules": [], "next_experiment": "", "last_critique": ""}
-    return json.loads(path.read_text(encoding="utf-8"))
+    data = safe_read_json(path, DEFAULT_STRATEGY)
+    merged = dict(DEFAULT_STRATEGY)
+    merged.update(data)
+    return merged
 
 
-def _fetch_stats_via_api(video_ids: list[str]) -> dict[str, dict[str, int]]:
-    stats: dict[str, dict[str, int]] = {}
+def compute_engagement_score(views: int | None, likes: int | None, comments: int | None) -> float:
+    """Weighted score blending reach + engagement quality (never relies on views alone)."""
+    if views is None:
+        return 0.0
+    v = max(0, int(views))
+    l = max(0, int(likes or 0))
+    c = max(0, int(comments or 0))
+    eng_rate = ((l + c * 2.5) / max(v, 25)) * 100.0
+    return round(v + l * 15 + c * 30 + eng_rate * 20.0, 2)
+
+
+def _fetch_stats_via_api(video_ids: list[str]) -> dict[str, dict[str, Any]]:
+    stats: dict[str, dict[str, Any]] = {}
     if not video_ids:
         return stats
     try:
@@ -61,7 +87,11 @@ def _fetch_stats_via_api(video_ids: list[str]) -> dict[str, dict[str, int]]:
             if not all([cid, csec, rtok]):
                 return stats
             creds = Credentials(
-                token=None, refresh_token=rtok, token_uri="https://oauth2.googleapis.com/token", client_id=cid, client_secret=csec
+                token=None,
+                refresh_token=rtok,
+                token_uri="https://oauth2.googleapis.com/token",
+                client_id=cid,
+                client_secret=csec,
             )
             creds.refresh(Request())
             yt = build("youtube", "v3", credentials=creds)
@@ -71,16 +101,18 @@ def _fetch_stats_via_api(video_ids: list[str]) -> dict[str, dict[str, int]]:
             for item in resp.get("items", []):
                 st = item.get("statistics", {})
                 stats[item["id"]] = {
-                    "views": int(st.get("viewCount", 0)),
-                    "likes": int(st.get("likeCount", 0)),
-                    "comments": int(st.get("commentCount", 0)),
+                    "views": int(st["viewCount"]) if "viewCount" in st else None,
+                    "likes": int(st["likeCount"]) if "likeCount" in st else None,
+                    "comments": int(st["commentCount"]) if "commentCount" in st else None,
+                    "metrics_status": "api_ok",
                 }
     except Exception as exc:
-        print(f"      [Analytics] API stats skipped ({exc}); using public stats fallback.")
+        logger.warning("YouTube API stats skipped (%s); trying public fallback.", exc)
     return stats
 
 
-def _fetch_public_views_fallback(video_id: str) -> dict[str, int]:
+def _fetch_public_views_fallback(video_id: str) -> dict[str, Any] | None:
+    """Return metrics dict on success, or None if unavailable (never fabricates 0)."""
     url = f"https://www.youtube.com/watch?v={video_id}"
     req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0", "Accept-Language": "en-US,en;q=0.9"})
     try:
@@ -89,13 +121,16 @@ def _fetch_public_views_fallback(video_id: str) -> dict[str, int]:
         v_m = re.search(r'"viewCount":"(\d+)"', html)
         l_m = re.search(r'"likeCount":(\d+)', html)
         c_m = re.search(r'"commentCount":\{"simpleText":"([\d,]+)"', html)
+        if not v_m:
+            return None
         return {
-            "views": int(v_m.group(1)) if v_m else 0,
-            "likes": int(l_m.group(1)) if l_m else 0,
-            "comments": int(c_m.group(1).replace(",", "")) if c_m else 0,
+            "views": int(v_m.group(1)),
+            "likes": int(l_m.group(1)) if l_m else None,
+            "comments": int(c_m.group(1).replace(",", "")) if c_m else None,
+            "metrics_status": "fallback_ok",
         }
     except Exception:
-        return {"views": 0, "likes": 0, "comments": 0}
+        return None
 
 
 def _evolve_strategy_memory(
@@ -103,21 +138,22 @@ def _evolve_strategy_memory(
     strategy_path: Path,
     viewer_questions: list[str],
 ) -> dict[str, Any]:
-    """Continuously diagnose what worked vs what flopped and evolve permanent Do/Avoid rules via Groq."""
     mem = load_strategy_memory(strategy_path)
     api_key = os.environ.get("GEMINI_API_KEY", "").strip()
-    if len(videos) < 2 or not api_key.startswith("gsk_"):
+    measured = [v for v in videos if v.get("metrics_status") != "unavailable" and v.get("views") is not None]
+    if len(measured) < 2 or not api_key.startswith("gsk_"):
         return mem
 
-    recent = videos[-10:]
+    recent = measured[-10:]
     summary = "\n".join(
-        f"- [{v.get('video_type', '?')} | {v.get('hook_style', '?')}] '{v.get('title', '')}' -> {v.get('views', 0)} views, {v.get('likes', 0)} likes, {v.get('comments', 0)} comments"
+        f"- [{v.get('video_type', '?')} | {v.get('hook_style', '?')}] '{v.get('title', '')}' -> "
+        f"views={v.get('views')}, likes={v.get('likes')}, comments={v.get('comments')}, score={v.get('score', 0)}"
         for v in recent
     )
     q_block = "\n".join(f"- {q}" for q in viewer_questions[:5]) if viewer_questions else "None yet."
 
-    prompt = f"""You are a ruthless YouTube Shorts growth analyst continuously improving this channel forever.
-Review the last {len(recent)} published Shorts and audience questions:
+    prompt = f"""You are a YouTube Shorts growth analyst improving @PanchamDocs based strictly on real available metrics.
+Review the last {len(recent)} measured Shorts and audience questions:
 {summary}
 
 Recent viewer questions in comments:
@@ -126,12 +162,12 @@ Recent viewer questions in comments:
 Previous strategy rules:
 {json.dumps(mem, ensure_ascii=False)}
 
-Diagnose WHY the lowest-view videos underperformed and WHY the highest-view videos won.
+Diagnose WHY lower-performing videos underperformed and WHY top videos won (consider engagement rate, not just views).
 Return strictly valid JSON with keys:
-- "do_rules": list of 3 concrete, actionable rules to maximize views & retention today
-- "avoid_rules": list of 2 concrete mistakes/patterns to avoid based on weak videos
-- "next_experiment": 1 bold creative experiment to beat our current record views
-- "last_critique": 1-sentence honest diagnosis of our latest video's performance
+- "do_rules": list of 3 concrete, actionable rules for today
+- "avoid_rules": list of 2 concrete mistakes/patterns to avoid
+- "next_experiment": 1 clear creative experiment to test next
+- "last_critique": 1-sentence honest diagnosis of the latest video's performance
 """
     payload = json.dumps(
         {
@@ -144,7 +180,11 @@ Return strictly valid JSON with keys:
     req = urllib.request.Request(
         "https://api.groq.com/openai/v1/chat/completions",
         data=payload,
-        headers={"Authorization": f"Bearer {api_key}", "Content-Type": "application/json", "User-Agent": "daily-shorts-bot/8.0"},
+        headers={
+            "Authorization": f"Bearer {api_key}",
+            "Content-Type": "application/json",
+            "User-Agent": "daily-shorts-bot/2.0",
+        },
         method="POST",
     )
     try:
@@ -153,18 +193,19 @@ Return strictly valid JSON with keys:
             s, e = raw.find("{"), raw.rfind("}")
             updated = json.loads(raw[s : e + 1])
             mem["iteration"] = int(mem.get("iteration", 0)) + 1
-            mem["do_rules"] = updated.get("do_rules", mem.get("do_rules", []))[:4]
-            mem["avoid_rules"] = updated.get("avoid_rules", mem.get("avoid_rules", []))[:3]
+            mem["do_rules"] = [str(x) for x in updated.get("do_rules", mem.get("do_rules", []))][:4]
+            mem["avoid_rules"] = [str(x) for x in updated.get("avoid_rules", mem.get("avoid_rules", []))][:3]
             mem["next_experiment"] = str(updated.get("next_experiment", mem.get("next_experiment", "")))[:200]
             mem["last_critique"] = str(updated.get("last_critique", ""))[:220]
-            strategy_path.write_text(json.dumps(mem, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
-            print(f"      [Self-Critique #{mem['iteration']}] {mem['last_critique']}")
+            mem["updated_at"] = datetime.now(timezone.utc).isoformat()
+            atomic_write_json(strategy_path, mem)
+            logger.info("Self-Critique #%d: %s", mem["iteration"], mem["last_critique"])
     except Exception as exc:
-        print(f"      [Self-Critique] Skipped ({exc})")
+        logger.warning("Self-Critique skipped: %s", exc)
     return mem
 
 
-def _pick_winner_bandit(keys: list[str], scores_map: dict[str, list[int]], exploit_prob: float = 0.80) -> tuple[str, dict[str, float]]:
+def _pick_winner_bandit(keys: list[str], scores_map: dict[str, list[float]], exploit_prob: float = 0.80) -> tuple[str, dict[str, float]]:
     avgs = {k: (sum(scores_map[k]) / len(scores_map[k]) if scores_map[k] else 0.0) for k in keys}
     untested = [k for k in keys if not scores_map[k]]
     if untested:
@@ -194,47 +235,68 @@ def analyze_channel_performance(
             if not vid:
                 continue
             st = api_stats.get(vid) or _fetch_public_views_fallback(vid)
+            if st is None:
+                # Explicitly distinguish missing metrics from actual zero values
+                v["metrics_status"] = "unavailable"
+                v["last_checked"] = now_iso
+                continue
             v["views"] = st["views"]
-            v["likes"] = st["likes"]
-            v["comments"] = st["comments"]
-            v["score"] = st["views"] + st["likes"] * 15 + st["comments"] * 30
+            if st["likes"] is not None:
+                v["likes"] = st["likes"]
+            if st["comments"] is not None:
+                v["comments"] = st["comments"]
+            v["metrics_status"] = st["metrics_status"]
+            v["score"] = compute_engagement_score(v.get("views"), v.get("likes"), v.get("comments"))
             v["last_checked"] = now_iso
         save_history(history_path, videos)
 
-    # Continuous Forever AI Self-Critique
-    mem = {}
+    mem: dict[str, Any] = {}
     if strategy_path:
-        mem = _evolve_strategy_memory(videos, strategy_path, viewer_questions or []) if not skip_network else load_strategy_memory(strategy_path)
+        mem = (
+            _evolve_strategy_memory(videos, strategy_path, viewer_questions or [])
+            if not skip_network
+            else load_strategy_memory(strategy_path)
+        )
 
-    type_scores: dict[str, list[int]] = {k: [] for k in VIDEO_TYPES}
-    hook_scores: dict[str, list[int]] = {k: [] for k in HOOK_STYLES}
+    type_scores: dict[str, list[float]] = {k: [] for k in VIDEO_TYPES}
+    hook_scores: dict[str, list[float]] = {k: [] for k in HOOK_STYLES}
     for v in videos:
+        if v.get("metrics_status") == "unavailable":
+            continue
         vt, hs = v.get("video_type"), v.get("hook_style")
         if vt in type_scores:
-            type_scores[vt].append(int(v.get("score", 0)))
+            type_scores[vt].append(float(v.get("score", 0.0)))
         if hs in hook_scores:
-            hook_scores[hs].append(int(v.get("score", 0)))
+            hook_scores[hs].append(float(v.get("score", 0.0)))
 
     chosen_type, type_avgs = _pick_winner_bandit(list(VIDEO_TYPES.keys()), type_scores, exploit_prob=0.80)
     chosen_hook, hook_avgs = _pick_winner_bandit(list(HOOK_STYLES.keys()), hook_scores, exploit_prob=0.80)
 
     part2_target = None
-    view_counts = [int(v.get("views", 0)) for v in videos if int(v.get("views", 0)) > 0]
+    view_counts = [int(v["views"]) for v in videos if isinstance(v.get("views"), (int, float)) and int(v["views"]) > 0]
     if len(view_counts) >= 3:
         avg_views = sum(view_counts) / float(len(view_counts))
-        cands = [v for v in videos if int(v.get("views", 0)) >= max(500, avg_views * 2.0) and not v.get("part2_created", False)]
+        cands = [
+            v
+            for v in videos
+            if isinstance(v.get("views"), (int, float))
+            and int(v["views"]) >= max(500, avg_views * 2.0)
+            and not v.get("part2_created", False)
+        ]
         if cands:
             part2_target = max(cands, key=lambda x: int(x.get("views", 0)))
 
     best_type = max(type_avgs, key=lambda k: type_avgs[k]) if any(type_avgs.values()) else chosen_type
     best_hook = max(hook_avgs, key=lambda k: hook_avgs[k]) if any(hook_avgs.values()) else chosen_hook
-    ranked = sorted(videos, key=lambda x: x.get("score", 0), reverse=True)
+    ranked = sorted(videos, key=lambda x: float(x.get("score", 0.0)), reverse=True)
     top_3 = ranked[:3]
+    measured_count = sum(1 for v in videos if v.get("metrics_status") in ("api_ok", "fallback_ok"))
     totals = {
         "total_videos": len(videos),
-        "total_views": sum(int(v.get("views", 0)) for v in videos),
-        "total_likes": sum(int(v.get("likes", 0)) for v in videos),
-        "total_comments": sum(int(v.get("comments", 0)) for v in videos),
+        "measured_videos": measured_count,
+        "total_views": sum(int(v.get("views") or 0) for v in videos),
+        "total_likes": sum(int(v.get("likes") or 0) for v in videos),
+        "total_comments": sum(int(v.get("comments") or 0) for v in videos),
     }
 
     report = {
@@ -247,11 +309,19 @@ def analyze_channel_performance(
         "latest_ai_critique": mem.get("last_critique", ""),
         "next_experiment": mem.get("next_experiment", ""),
         "top_performing": [
-            {"topic": v["topic"], "video_type": v.get("video_type", ""), "views": v.get("views", 0), "likes": v.get("likes", 0), "comments": v.get("comments", 0)}
+            {
+                "topic": v.get("topic", ""),
+                "video_type": v.get("video_type", ""),
+                "views": v.get("views"),
+                "likes": v.get("likes"),
+                "comments": v.get("comments"),
+                "score": v.get("score", 0),
+                "metrics_status": v.get("metrics_status", "unknown"),
+            }
             for v in top_3
         ],
     }
-    report_path.write_text(json.dumps(report, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    atomic_write_json(report_path, report)
 
     lines = [
         f"TODAY'S MANDATORY VIDEO TYPE ({chosen_type}): {VIDEO_TYPES[chosen_type]}",
@@ -269,7 +339,9 @@ def analyze_channel_performance(
         lines.append("AUDIENCE QUESTIONS FROM COMMENTS (great inspiration for today's Short):")
         lines.extend(f"  ? {q}" for q in viewer_questions[:3])
     if part2_target:
-        lines.append(f"VIRAL PART-2 MODE: '{part2_target['topic']}' hit {part2_target.get('views', 0)} views! Make a sister Part-2 deep dive.")
+        lines.append(
+            f"VIRAL PART-2 MODE: '{part2_target['topic']}' hit {part2_target.get('views', 0)} views! Make a sister Part-2 deep dive."
+        )
 
     return {
         "feedback_text": "\n".join(lines),
