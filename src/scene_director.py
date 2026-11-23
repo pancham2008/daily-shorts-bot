@@ -23,7 +23,7 @@ def _split_into_sentences(script_text: str) -> list[str]:
             merged[-1] = f"{merged[-1]} {p}"
         else:
             merged.append(p)
-    return merged[:9] if merged else [script_text.strip()]
+    return merged[:14] if merged else [script_text.strip()]
 
 
 def _extract_json(raw: str) -> Any:
@@ -89,7 +89,7 @@ Include EXACTLY {len(sentences)} items.
                         {"role": "user", "content": prompt},
                     ],
                     "temperature": 0.5,
-                    "max_tokens": 2400,
+                    "max_tokens": 3200,
                 }
             ).encode("utf-8")
             req = urllib.request.Request(

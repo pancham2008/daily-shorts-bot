@@ -66,8 +66,8 @@ def review_script_stage(meta: dict[str, Any], min_score: float = 8.5) -> dict[st
     script = str(meta.get("script", "")).strip()
     words = script.split()
     fixes: list[str] = []
-    if len(words) < 75 or len(words) > 125:
-        fixes.append(f"Script length {len(words)} words is outside 90-118 word Shorts range.")
+    if len(words) < 135 or len(words) > 225:
+        fixes.append(f"Script length {len(words)} words is outside 160-200 word (60-90s) Shorts range.")
     if "—" in script or "–" in script:
         fixes.append("Remove em-dash/en-dash characters; use commas or periods.")
     if re.search(r"^(hey guys|hello everyone|in this video|today we)", script.lower()):
@@ -100,8 +100,8 @@ def review_audio_captions_stage(audio_path: Path, captions: list[dict[str, Any]]
                     text=True,
                 ).strip()
             )
-            if dur < 20.0 or dur > 57.5:
-                fixes.append(f"Audio duration {dur:.1f}s outside 20s-57.5s Shorts window.")
+            if dur < 52.0 or dur > 94.0:
+                fixes.append(f"Audio duration {dur:.1f}s outside 55s-92s (60-90s) Shorts window.")
         except Exception as exc:
             fixes.append(f"Audio ffprobe failed: {exc}")
 

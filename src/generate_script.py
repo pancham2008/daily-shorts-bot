@@ -98,7 +98,7 @@ def _call_groq(api_key: str, prompt: str) -> dict[str, Any]:
     raise RuntimeError(f"Groq API call failed across all models: {last_err}")
 
 
-def _trim_script_words(script: str, max_words: int = 118) -> str:
+def _trim_script_words(script: str, max_words: int = 215) -> str:
     clean = re.sub(r"[—–]+", ", ", script.strip())
     words = clean.split()
     if len(words) <= max_words:
@@ -147,7 +147,7 @@ MANDATORY STORYTELLING RULES:
 2. 2-SECOND HOOK: Open right inside the absurd moment so nobody can scroll away. Never say "Hey guys" or "Today's story".
 3. ESCALATION & TWIST: Every sentence adds a funnier, weirder twist with vivid places and objects (bedroom, forest, beach, courtroom, kitchen, space, desert road, etc.).
 4. PUNCHY ENDING + CTA: End with a hilarious punchline + quick comment question + subscribe CTA (e.g., "Would you have voted for the goat? Comment YES or NO and subscribe for more weird stories!").
-5. STRICT LENGTH: 95 to 115 spoken words ONLY (8 to 9 short, crisp sentences; NEVER use em-dashes — use commas or periods; no brackets, no emojis).
+5. STRICT LENGTH: 160 to 200 spoken words ONLY (11 to 14 short, crisp sentences — designed for a gripping 65 to 85 second YouTube Short; NEVER use em-dashes, use commas or periods; no brackets, no emojis).
 6. "description": 2 fun sentences + the comment question + 12 to 15 hashtags.
 7. "tags": list of 12 to 15 YouTube keyword tags (no # symbol).
 
@@ -173,7 +173,7 @@ Return ONLY valid JSON with keys:
         if key not in data or not data[key]:
             raise ValueError(f"LLM response missing required field: {key}")
 
-    data["script"] = _trim_script_words(str(data["script"]), max_words=118)
+    data["script"] = _trim_script_words(str(data["script"]), max_words=215)
     data["sources"] = ["Original comedic micro-story"]
 
     # Dedicated AI Scene Director Manager analyzes EVERY sentence and builds exact matching scenes!

@@ -192,7 +192,7 @@ def validate_rendered_video(video_path: Path) -> dict[str, Any]:
     duration = float(info.get("format", {}).get("duration", 0.0))
     if not has_video or not has_audio:
         raise ValueError(f"Rendered video missing stream (video={has_video}, audio={has_audio}).")
-    if duration < 5.0 or duration > 61.0:
+    if duration < 5.0 or duration > 98.0:
         raise ValueError(f"Rendered Short duration out of bounds: {duration:.2f}s.")
     return {"size_bytes": size_bytes, "duration": round(duration, 2), "has_video": has_video, "has_audio": has_audio}
 
