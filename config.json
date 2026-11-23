@@ -1,5 +1,5 @@
 {
-  "preset": "money_traps",
+  "preset": "weird_stories",
   "custom_niche": "",
   "language": "English",
   "voice": "en-US-AndrewMultilingualNeural",
@@ -38,6 +38,22 @@
         "SmartMoney",
         "HiddenFees",
         "3DAnimation"
+      ]
+    },
+    "weird_stories": {
+      "badge": "WEIRD STORY",
+      "niche_prompt": "Bizarre, hilarious, useless-yet-addictive fictional & quirky micro-stories told in punchy American English. Zero finance lectures! Examples: a small town accidentally electing a stubborn goat as mayor, a guy trying to legally rent a cloud, an office worker building a secret nap fort behind the vending machine, a man accidentally ordering 4,000 rubber ducks at 2 AM, or a spoiled cat firing its butler. Hook instantly in 2 seconds, escalate the absurdity every sentence, and end with a funny YES/NO comment question.",
+      "default_tags": [
+        "Shorts",
+        "YouTubeShorts",
+        "WeirdStories",
+        "FunnyStories",
+        "Storytime",
+        "ComedyShorts",
+        "Animation",
+        "AbsurdStories",
+        "Entertainment",
+        "DailyStory"
       ]
     }
   },
