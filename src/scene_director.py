@@ -13,6 +13,8 @@ from src.utils import get_logger, retry_with_backoff
 logger = get_logger("scene_director")
 
 VALID_CAMS = ["zoom_in", "zoom_out", "pan_right", "pan_left"]
+VALID_MOTIONS = ["character_breathe", "bg_parallax"]
+VALID_ATMOSPHERES = ["birds_sky", "mist_forest", "dust_indoors", "sun_rays", "none"]
 
 
 def _split_into_sentences(script_text: str) -> list[str]:
@@ -54,6 +56,8 @@ def direct_scenes_for_script(script_text: str, topic: str) -> list[dict[str, Any
                 "narration": sent,
                 "image_prompt": f"Detailed natural cinematic scene illustrating: {sent}",
                 "camera": VALID_CAMS[i % len(VALID_CAMS)],
+                "motion_mode": VALID_MOTIONS[i % len(VALID_MOTIONS)],
+                "atmosphere": "birds_sky" if i % 2 == 0 else "dust_indoors",
                 "is_cta": i == len(sentences) - 1,
             }
             for i, sent in enumerate(sentences)
@@ -72,9 +76,11 @@ STRICT VISUAL RULES:
 - NEVER put text, words, letters, or signs inside the image prompt.
 - Vary camera angles (close-up, wide establishing shot, over-the-shoulder, low angle) so every scene feels like a real movie.
 - "camera": one of zoom_in, zoom_out, pan_right, pan_left.
+- "motion_mode": "character_breathe" (background calm, character gently moves) or "bg_parallax" (character anchored, background drifts).
+- "atmosphere": one of birds_sky (outdoors/sky), mist_forest (woods/beach/night), dust_indoors (room/office/shop), sun_rays (dramatic daylight), none.
 
 Return ONLY valid JSON:
-{{"scenes": [{{"index": 1, "image_prompt": "...", "camera": "zoom_in"}}, ...]}}
+{{"scenes": [{{"index": 1, "image_prompt": "...", "camera": "zoom_in", "motion_mode": "character_breathe", "atmosphere": "dust_indoors"}}, ...]}}
 Include EXACTLY {len(sentences)} items.
 """
 
@@ -121,6 +127,8 @@ Include EXACTLY {len(sentences)} items.
     for idx, sent in enumerate(sentences):
         img_prompt = f"Detailed natural cinematic scene vividly showing: {sent}"
         cam = VALID_CAMS[idx % len(VALID_CAMS)]
+        mot = VALID_MOTIONS[idx % len(VALID_MOTIONS)]
+        atm = "birds_sky" if any(k in sent.lower() for k in ("sky", "outside", "street", "town", "park", "beach", "cloud")) else ("mist_forest" if any(k in sent.lower() for k in ("forest", "woods", "night", "dark")) else "dust_indoors")
         if directed and idx < len(directed) and isinstance(directed[idx], dict):
             p = str(directed[idx].get("image_prompt", "")).strip()
             c = str(directed[idx].get("camera", "")).strip()
@@ -128,12 +136,20 @@ Include EXACTLY {len(sentences)} items.
                 img_prompt = p
             if c in VALID_CAMS:
                 cam = c
+            m = str(d_item.get("motion_mode", "")).strip() if (d_item := directed[idx]) else ""
+            a = str(d_item.get("atmosphere", "")).strip() if d_item else ""
+            if m in VALID_MOTIONS:
+                mot = m
+            if a in VALID_ATMOSPHERES:
+                atm = a
         scenes.append(
             {
                 "scene_number": idx + 1,
                 "narration": sent,
                 "image_prompt": img_prompt,
                 "camera": cam,
+                "motion_mode": mot,
+                "atmosphere": atm,
                 "is_cta": idx == len(sentences) - 1,
             }
         )
