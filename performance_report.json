@@ -1,36 +1,15 @@
 {
-  "updated_at": "2026-11-23T04:59:18.327818+00:00",
-  "total_videos": 3,
-  "total_views": 886,
-  "total_likes": 20,
+  "updated_at": "2026-11-23T07:03:25.114544+00:00",
+  "total_videos": 0,
+  "measured_videos": 0,
+  "total_views": 0,
+  "total_likes": 0,
   "total_comments": 0,
-  "best_video_type": "tech_app_dark_pattern",
-  "today_video_type": "travel_airline_scam",
-  "best_hook_style": "dollar_shock",
-  "today_hook_style": "urgent_warning",
-  "latest_ai_critique": "Initial baseline strategy.",
-  "next_experiment": "Test a jaw-dropping everyday hidden fee receipt breakdown.",
-  "top_performing": [
-    {
-      "topic": "Video Doorbell Subscription Trap",
-      "video_type": "",
-      "views": 861,
-      "likes": 20,
-      "comments": 0
-    },
-    {
-      "topic": "Cybercab Hidden Maintenance Fee Trap",
-      "video_type": "tech_app_dark_pattern",
-      "views": 23,
-      "likes": 0,
-      "comments": 0
-    },
-    {
-      "topic": "Shrinkflation Receipt Breakdown",
-      "video_type": "retail_pricing_trap",
-      "views": 2,
-      "likes": 0,
-      "comments": 0
-    }
-  ]
+  "best_video_type": "retail_pricing_trap",
+  "today_video_type": "retail_pricing_trap",
+  "best_hook_style": "shock_revelation",
+  "today_hook_style": "shock_revelation",
+  "latest_ai_critique": "",
+  "next_experiment": "Test contrasting price-shock hook vs brand-expose hook on tech_app_dark_pattern.",
+  "top_performing": []
 }

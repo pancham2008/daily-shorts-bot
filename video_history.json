@@ -1,3 +1,26 @@
 {
-  "videos": []
+  "videos": [
+    {
+      "video_id": "aOkYS5h-3os",
+      "url": "https://www.youtube.com/shorts/aOkYS5h-3os",
+      "topic": "retail_pricing_trap",
+      "title": "The $5 Coffee Scam That Costs $7.25 – Hidden Retail Trick Exposed #Shorts",
+      "sources": [
+        "Consumer Reports",
+        "FTC"
+      ],
+      "video_type": "retail_pricing_trap",
+      "hook_style": "shock_revelation",
+      "is_part2": false,
+      "part2_created": false,
+      "uploaded_at": "2026-11-23T07:29:18.417076+00:00",
+      "privacy_status": "public",
+      "processing_status": "upload=processed, processing=succeeded",
+      "metrics_status": "pending",
+      "views": null,
+      "likes": null,
+      "comments": null,
+      "score": 0
+    }
+  ]
 }
