@@ -1,15 +1,6 @@
 import React from "react";
-import {
-  AbsoluteFill,
-  Audio,
-  OffthreadVideo,
-  Sequence,
-  staticFile,
-  useCurrentFrame,
-  useVideoConfig,
-  spring,
-  interpolate,
-} from "remotion";
+import { AbsoluteFill, Audio, staticFile, useCurrentFrame, useVideoConfig, spring, interpolate } from "remotion";
+import { GoldenBankGate, ModernCityBackdrop, ModernHumanPuppet } from "./ModernPuppets";
 
 export interface WordTiming {
   word: string;
@@ -26,13 +17,11 @@ export interface CaptionChunk {
   ends_sentence?: boolean;
 }
 
-export interface RealSceneItem {
+export interface MarionetteScene {
   scene_number?: number;
+  scene_type: string;
+  setting?: string;
   narration?: string;
-  video_query?: string;
-  videoSrc?: string;
-  overlay_type?: string;
-  camera?: string;
   items?: string[][];
   startSec?: number;
   endSec?: number;
@@ -43,61 +32,9 @@ export interface ShortProps {
   audioUrl: string;
   hookHeadline: string;
   brandTag: string;
-  scenes: RealSceneItem[];
+  scenes: MarionetteScene[];
   captions: CaptionChunk[];
 }
-
-const SceneFootageLayer: React.FC<{ scene: RealSceneItem; durationFrames: number }> = ({
-  scene,
-  durationFrames,
-}) => {
-  const localFrame = useCurrentFrame();
-  const cam = scene.camera || "zoom_in";
-
-  const scale =
-    cam === "zoom_out"
-      ? interpolate(localFrame, [0, Math.max(1, durationFrames)], [1.1, 1.01], { extrapolateRight: "clamp" })
-      : interpolate(localFrame, [0, Math.max(1, durationFrames)], [1.01, 1.1], { extrapolateRight: "clamp" });
-
-  const tx =
-    cam === "pan_right"
-      ? interpolate(localFrame, [0, Math.max(1, durationFrames)], [-18, 18], { extrapolateRight: "clamp" })
-      : cam === "pan_left"
-        ? interpolate(localFrame, [0, Math.max(1, durationFrames)], [18, -18], { extrapolateRight: "clamp" })
-        : 0;
-
-  return (
-    <AbsoluteFill style={{ backgroundColor: "#090d16", overflow: "hidden" }}>
-      {scene.videoSrc ? (
-        <OffthreadVideo
-          src={staticFile(scene.videoSrc)}
-          muted
-          style={{
-            width: "100%",
-            height: "100%",
-            objectFit: "cover",
-            transform: `scale(${scale}) translateX(${tx}px)`,
-            filter: "contrast(1.08) saturate(1.12) brightness(0.86)",
-          }}
-        />
-      ) : (
-        <AbsoluteFill
-          style={{
-            background: "radial-gradient(circle at 50% 35%, #1e293b 0%, #0f172a 60%, #020617 100%)",
-          }}
-        />
-      )}
-
-      {/* Cinematic top & bottom gradient scrim so captions & price cards always pop cleanly */}
-      <AbsoluteFill
-        style={{
-          background:
-            "linear-gradient(180deg, rgba(2,6,23,0.62) 0%, rgba(2,6,23,0.10) 32%, rgba(2,6,23,0.18) 62%, rgba(2,6,23,0.82) 100%)",
-        }}
-      />
-    </AbsoluteFill>
-  );
-};
 
 export const MoneyTrapShort3D: React.FC<ShortProps> = ({
   audioUrl,
@@ -110,226 +47,215 @@ export const MoneyTrapShort3D: React.FC<ShortProps> = ({
   const { fps, durationInFrames } = useVideoConfig();
   const t = frame / fps;
 
-  const safeScenes = scenes && scenes.length > 0 ? scenes : [{ overlay_type: "none", items: [], startSec: 0, endSec: durationInFrames / fps }];
+  const safeScenes: MarionetteScene[] =
+    scenes && scenes.length > 0
+      ? scenes
+      : [{ scene_type: "hero_closeup", setting: "bank_street", items: [], startSec: 0, endSec: durationInFrames / fps }];
 
-  // Determine active scene for overlays
   let sceneIdx = safeScenes.findIndex((s, i) => {
     const start = s.startSec ?? (i * (durationInFrames / fps)) / safeScenes.length;
     const end = s.endSec ?? ((i + 1) * (durationInFrames / fps)) / safeScenes.length;
     return i === safeScenes.length - 1 ? t >= start : t >= start && t < end;
   });
   if (sceneIdx < 0) sceneIdx = safeScenes.length - 1;
+
   const curScene = safeScenes[sceneIdx];
-  const sceneStartFrame = Math.floor((curScene.startSec ?? 0) * fps);
-  const localFrame = Math.max(0, frame - sceneStartFrame);
+  const sceneStart = curScene.startSec ?? 0;
+  const sceneEnd = curScene.endSec ?? durationInFrames / fps;
+  const localT = Math.max(0, t - sceneStart);
+  const localFrame = Math.floor(localT * fps);
+  const sceneDur = Math.max(0.5, sceneEnd - sceneStart);
+  const prog = Math.min(1, localT / sceneDur);
+
+  // Smooth fade-in on each scene cut
+  const fade = interpolate(localFrame, [0, 8], [0.25, 1], { extrapolateRight: "clamp" });
+  const pop = spring({ frame: localFrame, fps, config: { damping: 14, stiffness: 150 } });
 
   const activeCap = captions.find((c) => t >= c.start && t <= c.end + 0.14);
-  const capSpring = activeCap
-    ? spring({ frame: Math.max(0, Math.floor((t - activeCap.start) * fps)), fps, config: { damping: 14, stiffness: 230 } })
-    : 0;
+  const hasItems = Array.isArray(curScene.items) && curScene.items.length >= 2;
 
-  const showPriceCard =
-    (curScene.overlay_type === "price_tag" || curScene.overlay_type === "receipt_card") &&
-    Array.isArray(curScene.items) &&
-    curScene.items.length >= 2;
-  const cardSpring = showPriceCard
-    ? spring({ frame: localFrame, fps, config: { damping: 13, stiffness: 170 } })
-    : 0;
-
-  const isCtaFinale = curScene.overlay_type === "cta_subscribe";
-  const ctaSpring = isCtaFinale
-    ? spring({ frame: localFrame, fps, config: { damping: 11, stiffness: 160 } })
-    : 0;
+  const sType = curScene.scene_type || "hero_closeup";
+  const setting = curScene.setting || "bank_street";
 
   return (
-    <AbsoluteFill style={{ backgroundColor: "#020617", fontFamily: "DejaVu Sans, Arial, sans-serif", overflow: "hidden" }}>
+    <AbsoluteFill style={{ backgroundColor: "#1d1a24", overflow: "hidden" }}>
       {audioUrl ? <Audio src={audioUrl.startsWith("http") ? audioUrl : staticFile(audioUrl)} /> : null}
 
-      {/* Full-Screen Word-to-Word Matched Real HD Stock Video Sequences */}
-      {safeScenes.map((sc, i) => {
-        const startF = Math.max(0, Math.floor((sc.startSec ?? 0) * fps));
-        const endF =
-          i === safeScenes.length - 1
-            ? durationInFrames
-            : Math.min(durationInFrames, Math.max(startF + 1, Math.floor((sc.endSec ?? (durationInFrames / fps)) * fps)));
-        const durF = Math.max(1, endF - startF);
-        return (
-          <Sequence key={i} from={startF} durationInFrames={durF}>
-            <SceneFootageLayer scene={sc} durationFrames={durF} />
-          </Sequence>
-        );
-      })}
+      {/* Full-Screen 1080x1920 Articulated Paper-Cutout SVG Stage */}
+      <svg viewBox="0 0 1080 1920" width={1080} height={1920} style={{ opacity: fade }}>
+        <ModernCityBackdrop
+          t={t}
+          setting={setting}
+          glowIntensity={sType === "gate_slam_trap" || sType === "puppet_fall_curse" ? 0.55 : 0.92}
+        />
 
-      {/* Opening 2.6s High-Impact Red Hook Banner */}
-      {t <= 2.6 && hookHeadline ? (
-        <div
-          style={{
-            position: "absolute",
-            top: 140,
-            left: 64,
-            right: 64,
-            display: "flex",
-            justifyContent: "center",
-          }}
-        >
-          <div
-            style={{
-              backgroundColor: "rgba(220, 38, 38, 0.94)",
-              color: "#ffffff",
-              padding: "18px 32px",
-              borderRadius: 18,
-              fontSize: 42,
-              fontWeight: 900,
-              textAlign: "center",
-              letterSpacing: 0.8,
-              boxShadow: "0 14px 36px rgba(0, 0, 0, 0.55)",
-              border: "4px solid #faf7f0",
-            }}
-          >
-            {hookHeadline.toUpperCase()}
-          </div>
-        </div>
-      ) : null}
+        {/* Scene 1: Hero Close-Up Portrait (Executive or Barista presenting the trap) */}
+        {sType === "hero_closeup" ? (
+          <g>
+            <ModernHumanPuppet
+              x={540}
+              y={1440}
+              scale={2.45 * (0.95 + pop * 0.05)}
+              role={setting === "cafe" ? "barista" : "executive"}
+              pose={setting === "cafe" ? "hold_coffee" : "point"}
+              t={t}
+            />
+          </g>
+        ) : sType === "golden_gate_open" ? (
+          <g>
+            <GoldenBankGate openProgress={interpolate(prog, [0, 0.7], [0, 0.9], { extrapolateRight: "clamp" })} label="THE $0 PROMISE" />
+            <ModernHumanPuppet x={200} y={1450} scale={1.38} role="executive" pose="point" facing="right" t={t} />
+            <ModernHumanPuppet x={880} y={1450} scale={1.38} role="executive" pose="hold_card" facing="left" t={t} phase={1.4} />
+          </g>
+        ) : sType === "crowd_walking" ? (
+          <g>
+            <GoldenBankGate openProgress={0.25} label={setting === "cafe" ? "CITY COFFEE CO." : "MEGA CORP"} />
+            {[0, 1, 2, 3].map((idx) => (
+              <ModernHumanPuppet
+                key={idx}
+                x={120 + idx * 210 + prog * 180}
+                y={1500}
+                scale={1.15}
+                role="consumer"
+                pose="walk"
+                facing="right"
+                t={t}
+                phase={idx * 0.9}
+              />
+            ))}
+          </g>
+        ) : sType === "deal_vs_trap" ? (
+          <g>
+            <GoldenBankGate openProgress={0.05} label="FINE PRINT" />
+            <ModernHumanPuppet x={250} y={1460} scale={1.45} role="consumer" pose={setting === "cafe" ? "hold_coffee" : "hold_phone"} facing="right" t={t} />
+            <ModernHumanPuppet x={820} y={1460} scale={1.45} role="executive" pose="point" facing="left" t={t} phase={1.2} />
+          </g>
+        ) : sType === "phone_checkout" ? (
+          <g>
+            {/* Giant Vintage-Cutout Modern Smartphone in Center */}
+            <g transform={`translate(540, 1270) scale(${0.92 + pop * 0.08})`}>
+              <rect x={-185} y={-300} width={370} height={600} rx={36} fill="#262230" stroke="#d4a44a" strokeWidth={8} />
+              <rect x={-158} y={-255} width={316} height={495} rx={16} fill="#181520" stroke="#474157" strokeWidth={3} />
+              <text x={0} y={-195} textAnchor="middle" fill="#e8cf95" fontSize={28} fontWeight="bold" letterSpacing={3}>
+                CHECKOUT TRAP
+              </text>
+              {(hasItems ? curScene.items!.slice(0, 3) : [["LISTED", "LOW"], ["HIDDEN FEE", "ADDED"], ["TOTAL", "HIGHER"]]).map(
+                (row, i) => (
+                  <g key={i} transform={`translate(0, ${-110 + i * 115})`}>
+                    <rect
+                      x={-132}
+                      y={-40}
+                      width={264}
+                      height={84}
+                      rx={12}
+                      fill={i === 1 ? "#7f2d2d" : "#2c2838"}
+                      stroke={i === 1 ? "#ef4444" : "#d4a44a"}
+                      strokeWidth={3}
+                    />
+                    <text x={-112} y={10} fill="#f8f4e8" fontSize={26} fontWeight="bold">
+                      {String(row[0] || "").toUpperCase().slice(0, 12)}
+                    </text>
+                    <text x={112} y={10} textAnchor="end" fill={i === 1 ? "#fca5a5" : "#6ee7d8"} fontSize={30} fontWeight="bold">
+                      {String(row[1] || "").slice(0, 10)}
+                    </text>
+                  </g>
+                )
+              )}
+            </g>
+            <ModernHumanPuppet x={170} y={1500} scale={1.3} role="consumer" pose="shock" facing="right" t={t} />
+          </g>
+        ) : sType === "receipt_reveal" ? (
+          <g>
+            {/* Vintage-Cutout Long Paper Receipt Scroll */}
+            <g transform={`translate(540, 1250) scale(${0.92 + pop * 0.08})`}>
+              <rect x={-230} y={-280} width={460} height={540} rx={14} fill="#f4ecd8" stroke="#2c241d" strokeWidth={6} />
+              <rect x={-230} y={-280} width={460} height={86} rx={10} fill="#2b2634" stroke="#2c241d" strokeWidth={5} />
+              <text x={0} y={-225} textAnchor="middle" fill="#e8cf95" fontSize={34} fontWeight="bold" letterSpacing={3} fontFamily="Georgia, serif">
+                THE REAL BILL
+              </text>
+              {(hasItems ? curScene.items!.slice(0, 3) : [["BASE PRICE", "LOW"], ["EXTRA FEE", "HIDDEN"], ["YOU PAY", "MORE"]]).map(
+                (row, i) => (
+                  <g key={i} transform={`translate(0, ${-115 + i * 120})`}>
+                    {i === 1 ? <rect x={-205} y={-48} width={410} height={86} rx={8} fill="#f8d7da" stroke="#b91c1c" strokeWidth={3} /> : null}
+                    <text x={-185} y={8} fill={i === 1 ? "#991b1b" : "#26212c"} fontSize={32} fontWeight="bold">
+                      {String(row[0] || "").toUpperCase().slice(0, 14)}
+                    </text>
+                    <text x={185} y={8} textAnchor="end" fill={i === 1 ? "#b91c1c" : "#1f1b24"} fontSize={38} fontWeight="bold" fontFamily="Georgia, serif">
+                      {String(row[1] || "").slice(0, 12)}
+                    </text>
+                    <line x1={-190} y1={48} x2={190} y2={48} stroke="#cbbba0" strokeWidth={2.5} strokeDasharray="6 6" />
+                  </g>
+                )
+              )}
+            </g>
+          </g>
+        ) : sType === "gate_slam_trap" ? (
+          <g>
+            {/* Doors physically SLAM shut on the consumer! */}
+            <GoldenBankGate openProgress={interpolate(prog, [0, 0.45], [0.85, 0], { extrapolateRight: "clamp" })} label="LOCKED IN" />
+            <ModernHumanPuppet x={540} y={1490} scale={1.45} role="consumer" pose="shock" t={t} />
+          </g>
+        ) : sType === "puppet_fall_curse" ? (
+          <g>
+            {/* Dramatic falling puppets (Exact homage to @thelostpuranas falling scene!) */}
+            <g transform="translate(540, 440) scale(0.45)">
+              <GoldenBankGate openProgress={0} label="CLOSED" />
+            </g>
+            <ModernHumanPuppet x={310} y={1180 + prog * 280} scale={1.32} role="consumer" pose="falling" facing="right" t={t} />
+            <ModernHumanPuppet x={770} y={1180 + prog * 280} scale={1.32} role="consumer" pose="falling" facing="left" t={t} phase={1.7} />
+          </g>
+        ) : sType === "cta_finale" ? (
+          <g>
+            <ModernHumanPuppet x={540} y={1460} scale={1.75} role="consumer" pose="point" t={t} />
+            {/* Vintage-Gold Framed Subscribe & YES/NO Plaque */}
+            <g transform={`translate(540, 960) scale(${0.9 + pop * 0.1})`}>
+              <rect x={-300} y={-70} width={600} height={110} rx={55} fill="#b83b32" stroke="#e8cf95" strokeWidth={5} />
+              <text x={0} y={2} textAnchor="middle" fill="#faf6ed" fontSize={40} fontWeight="bold" letterSpacing={2.5} fontFamily="Georgia, serif">
+                SUBSCRIBE • {brandTag || "@PanchamDocs"}
+              </text>
+              <rect x={-250} y={68} width={235} height={74} rx={16} fill="#2f6f5e" stroke="#e8cf95" strokeWidth={3.5} />
+              <text x={-132} y={116} textAnchor="middle" fill="#faf6ed" fontSize={32} fontWeight="bold">
+                COMMENT YES
+              </text>
+              <rect x={15} y={68} width={235} height={74} rx={16} fill="#312d3c" stroke="#e8cf95" strokeWidth={3.5} />
+              <text x={132} y={116} textAnchor="middle" fill="#faf6ed" fontSize={32} fontWeight="bold">
+                OR NO
+              </text>
+            </g>
+          </g>
+        ) : (
+          <g>
+            <ModernHumanPuppet x={540} y={1460} scale={1.85} role="consumer" pose="hold_card" t={t} />
+          </g>
+        )}
 
-      {/* Real Topic-Accurate Glassmorphic Price / Receipt Card (Zero Fake Placeholders!) */}
-      {showPriceCard ? (
-        <div
-          style={{
-            position: "absolute",
-            top: 300,
-            left: 95,
-            right: 95,
-            background: "rgba(15, 23, 42, 0.86)",
-            border: "3px solid rgba(251, 191, 36, 0.75)",
-            borderRadius: 24,
-            padding: "24px 32px",
-            boxShadow: "0 20px 55px rgba(0,0,0,0.6)",
-            transform: `translateY(${(1 - cardSpring) * 30}px) scale(${0.92 + cardSpring * 0.08})`,
-          }}
-        >
-          <div
-            style={{
-              color: "#fbbf24",
-              fontSize: 26,
-              fontWeight: 900,
-              letterSpacing: 2,
-              marginBottom: 14,
-              textAlign: "center",
-            }}
-          >
-            {curScene.overlay_type === "receipt_card" ? "THE REAL RECEIPT" : "PRICE BREAKDOWN"}
-          </div>
-          {curScene.items!.slice(0, 3).map((row, idx) => (
-            <div
-              key={idx}
-              style={{
-                display: "flex",
-                justifyContent: "space-between",
-                alignItems: "center",
-                padding: "12px 16px",
-                marginBottom: idx < curScene.items!.length - 1 ? 10 : 0,
-                borderRadius: 12,
-                background: idx === 1 ? "rgba(220, 38, 38, 0.32)" : "rgba(255, 255, 255, 0.06)",
-                border: idx === 1 ? "2px solid #ef4444" : "none",
-                color: idx === 1 ? "#fecaca" : "#f8fafc",
-                fontSize: 38,
-                fontWeight: 800,
-              }}
-            >
-              <span>{String(row[0] || "").toUpperCase()}</span>
-              <span style={{ color: idx === 1 ? "#f87171" : "#fbbf24" }}>{String(row[1] || "")}</span>
-            </div>
-          ))}
-        </div>
-      ) : null}
+        {/* Subtle Paper-Grain Vignette Frame */}
+        <rect x={0} y={0} width={1080} height={1920} fill="none" stroke="#120f17" strokeWidth={40} opacity={0.45} />
+      </svg>
 
-      {/* Final Scene: Crisp Subscribe + YES/NO Comment Callout over Real Footage */}
-      {isCtaFinale ? (
-        <div
-          style={{
-            position: "absolute",
-            top: 250,
-            left: 80,
-            right: 80,
-            display: "flex",
-            flexDirection: "column",
-            alignItems: "center",
-            gap: 20,
-            transform: `scale(${0.88 + ctaSpring * 0.12})`,
-          }}
-        >
-          <div
-            style={{
-              backgroundColor: "#dc2626",
-              color: "#ffffff",
-              padding: "18px 46px",
-              borderRadius: 999,
-              fontSize: 44,
-              fontWeight: 900,
-              letterSpacing: 1.5,
-              border: "4px solid #fef08a",
-              boxShadow: "0 16px 40px rgba(0, 0, 0, 0.65)",
-            }}
-          >
-            SUBSCRIBE {brandTag ? `• ${brandTag}` : ""}
-          </div>
-          <div style={{ display: "flex", gap: 22 }}>
-            <div
-              style={{
-                backgroundColor: "#16a34a",
-                color: "#ffffff",
-                padding: "12px 34px",
-                borderRadius: 14,
-                fontSize: 34,
-                fontWeight: 900,
-                border: "3px solid #dcfce7",
-                boxShadow: "0 10px 25px rgba(0,0,0,0.5)",
-              }}
-            >
-              COMMENT: YES
-            </div>
-            <div
-              style={{
-                backgroundColor: "rgba(15, 23, 42, 0.92)",
-                color: "#f8fafc",
-                padding: "12px 34px",
-                borderRadius: 14,
-                fontSize: 34,
-                fontWeight: 900,
-                border: "3px solid #94a3b8",
-                boxShadow: "0 10px 25px rgba(0,0,0,0.5)",
-              }}
-            >
-              OR NO
-            </div>
-          </div>
-        </div>
-      ) : null}
-
-      {/* Signature High-Contrast Karaoke Captions */}
+      {/* Signature Editorial Serif Captions (Exact @thelostpuranas Style — NO White Box!) */}
       {activeCap ? (
         <div
           style={{
             position: "absolute",
-            bottom: 390,
-            left: 50,
-            right: 50,
+            top: 560,
+            left: 60,
+            right: 60,
             display: "flex",
-            justifyContent: "center",
-            transform: `translateY(${(1 - capSpring) * 16}px) scale(${0.92 + capSpring * 0.08})`,
+            flexDirection: "column",
+            alignItems: "center",
+            gap: 14,
           }}
         >
           <div
             style={{
-              backgroundColor: "#faf7f0",
-              padding: "20px 38px",
-              borderRadius: 14,
-              boxShadow: "0 14px 36px rgba(0,0,0,0.65)",
               display: "flex",
               flexWrap: "wrap",
               justifyContent: "center",
-              gap: 16,
-              maxWidth: 960,
+              gap: 18,
+              maxWidth: 940,
+              fontFamily: "Georgia, 'DejaVu Serif', serif",
+              textShadow: "0 4px 18px rgba(0, 0, 0, 0.92), 0 2px 4px rgba(0, 0, 0, 0.95)",
             }}
           >
             {(activeCap.words && activeCap.words.length > 0
@@ -342,11 +268,10 @@ export const MoneyTrapShort3D: React.FC<ShortProps> = ({
                 <span
                   key={idx}
                   style={{
-                    fontSize: isMoney && isActive ? 70 : 62,
-                    fontWeight: 900,
-                    color: isActive ? (isMoney ? "#b91c1c" : "#dc2626") : isMoney ? "#92400e" : "#1c1917",
-                    letterSpacing: 0.8,
-                    textDecoration: isMoney && isActive ? "underline" : "none",
+                    fontSize: isMoney && isActive ? 68 : 62,
+                    fontWeight: 700,
+                    letterSpacing: 2,
+                    color: isActive ? "#6ee7d8" : isMoney ? "#f3d284" : "#f7f2e7",
                   }}
                 >
                   {w.word.toUpperCase()}
@@ -354,18 +279,62 @@ export const MoneyTrapShort3D: React.FC<ShortProps> = ({
               );
             })}
           </div>
+
+          {/* Subtle Centered Watermark Right Below Captions (like @thelostpuranas) */}
+          <div
+            style={{
+              fontFamily: "Georgia, 'DejaVu Serif', serif",
+              fontSize: 24,
+              color: "rgba(232, 207, 149, 0.48)",
+              letterSpacing: 1.5,
+            }}
+          >
+            {brandTag || "@PanchamDocs"}
+          </div>
         </div>
       ) : null}
 
-      {/* Top Progress Bar */}
+      {/* Opening 2.2s Subtle Gold-Bordered Hook Banner at Top */}
+      {t <= 2.2 && hookHeadline ? (
+        <div
+          style={{
+            position: "absolute",
+            top: 110,
+            left: 70,
+            right: 70,
+            display: "flex",
+            justifyContent: "center",
+          }}
+        >
+          <div
+            style={{
+              backgroundColor: "rgba(35, 31, 43, 0.88)",
+              color: "#f3d284",
+              padding: "14px 28px",
+              borderRadius: 12,
+              fontSize: 34,
+              fontWeight: 700,
+              fontFamily: "Georgia, 'DejaVu Serif', serif",
+              textAlign: "center",
+              letterSpacing: 1.5,
+              border: "2.5px solid #d4a44a",
+              boxShadow: "0 10px 28px rgba(0, 0, 0, 0.55)",
+            }}
+          >
+            {hookHeadline.toUpperCase()}
+          </div>
+        </div>
+      ) : null}
+
+      {/* Thin Vintage Gold Top Progress Bar */}
       <div
         style={{
           position: "absolute",
           top: 0,
           left: 0,
-          height: 10,
+          height: 8,
           width: `${(frame / durationInFrames) * 100}%`,
-          backgroundColor: "#fbbf24",
+          backgroundColor: "#d4a44a",
         }}
       />
     </AbsoluteFill>
