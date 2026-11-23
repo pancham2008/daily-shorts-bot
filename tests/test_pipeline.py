@@ -71,5 +71,16 @@ class TestModernMarionetteFactory(unittest.TestCase):
         self.assertEqual(classify_comment("Check https://scam.example"), "spam")
 
 
+    def test_python_dollar_math_verifier_autocorrects_total(self):
+        from src.math_verifier import verify_and_fix_scene_math
+
+        scenes = [
+            {"scene_number": 4, "scene_type": "receipt_reveal", "items": [["BASE LATTE", "$5.00"], ["HIDDEN FEE", "+$2.25"], ["REAL TOTAL", "$9.99"]]}
+        ]
+        fixed, warns = verify_and_fix_scene_math(scenes)
+        self.assertEqual(len(warns), 1)
+        self.assertEqual(fixed[0]["items"][2][1], "$7.25")
+
+
 if __name__ == "__main__":
     unittest.main()
