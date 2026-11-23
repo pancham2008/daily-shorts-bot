@@ -40,6 +40,22 @@ def get_authenticated_service():
     return build("youtube", "v3", credentials=creds)
 
 
+
+def compute_next_ist_publish_at(target_ist_hour: int = 6, target_ist_minute: int = 0) -> str | None:
+    """If current time is between 2:00 AM and 5:45 AM IST, return today's 6:00 AM IST in UTC ISO-8601 for native YouTube scheduling."""
+    from datetime import timedelta
+
+    now_utc = datetime.now(timezone.utc)
+    ist_offset = timedelta(hours=5, minutes=30)
+    now_ist = now_utc + ist_offset
+    target_ist = now_ist.replace(hour=target_ist_hour, minute=target_ist_minute, second=0, microsecond=0)
+    diff_mins = (target_ist - now_ist).total_seconds() / 60.0
+    if 15.0 <= diff_mins <= 240.0:
+        target_utc = target_ist - ist_offset
+        return target_utc.strftime("%Y-%m-%dT%H:%M:%SZ")
+    return None
+
+
 def check_duplicate_upload(history: list[dict[str, Any]], topic: str, title: str) -> bool:
     """Return True if an identical topic or title was already uploaded today (UTC)."""
     today_prefix = datetime.now(timezone.utc).strftime("%Y-%m-%d")
@@ -83,6 +99,7 @@ def upload_short(
     category_id: str = "27",
     made_for_kids: bool = False,
     unlisted_wait_minutes: int = 12,
+    schedule_ist_hour: int | None = 6,
     history: list[dict[str, Any]] | None = None,
     topic: str = "",
 ) -> dict[str, Any]:
@@ -97,8 +114,9 @@ def upload_short(
 
     youtube = get_authenticated_service()
     target_privacy = str(privacy_status or "public").strip().lower()
-    use_delayed_publish = target_privacy == "public" and unlisted_wait_minutes > 0
-    initial_privacy = "unlisted" if use_delayed_publish else target_privacy
+    publish_at_iso = compute_next_ist_publish_at(schedule_ist_hour, 0) if (target_privacy == "public" and schedule_ist_hour is not None) else None
+    use_delayed_publish = target_privacy == "public" and not publish_at_iso and unlisted_wait_minutes > 0
+    initial_privacy = "private" if publish_at_iso else ("unlisted" if use_delayed_publish else target_privacy)
 
     body = {
         "snippet": {
@@ -110,6 +128,7 @@ def upload_short(
         "status": {
             "privacyStatus": initial_privacy,
             "selfDeclaredMadeForKids": bool(made_for_kids),
+            **({"publishAt": publish_at_iso} if publish_at_iso else {}),
         },
     }
 
@@ -127,7 +146,9 @@ def upload_short(
         raise RuntimeError("YouTube upload returned no video ID.")
     short_url = f"https://www.youtube.com/shorts/{video_id}"
     final_privacy = initial_privacy
-    processing_note = "direct_upload"
+    processing_note = f"scheduled_public_at_{publish_at_iso}" if publish_at_iso else "direct_upload"
+    if publish_at_iso:
+        logger.info("Uploaded early & SCHEDULED for 6:00 AM IST (%s): %s", publish_at_iso, short_url)
 
     if use_delayed_publish:
         logger.info("Uploaded as UNLISTED first: %s", short_url)
