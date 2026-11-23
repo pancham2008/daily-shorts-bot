@@ -32,6 +32,7 @@ export interface ShortProps {
   durationSec: number;
   audioUrl: string;
   hookHeadline: string;
+  locationStamp?: string;
   brandTag: string;
   scenes: CinemaScene[];
   captions: CaptionChunk[];
@@ -136,6 +137,7 @@ const CinemaShotLayer: React.FC<{ scene: CinemaScene; durationFrames: number }> 
 export const MoneyTrapShort3D: React.FC<ShortProps> = ({
   audioUrl,
   hookHeadline,
+  locationStamp,
   brandTag,
   scenes,
   captions,
@@ -175,6 +177,18 @@ export const MoneyTrapShort3D: React.FC<ShortProps> = ({
           </Sequence>
         );
       })}
+
+      {/* 0.0s Subtle Cinema Camera Flash Pattern-Interrupt */}
+      {frame < 7 ? (
+        <AbsoluteFill style={{ backgroundColor: '#fffbeb', opacity: interpolate(frame, [0, 7], [0.42, 0]), pointerEvents: 'none' }} />
+      ) : null}
+
+      {/* Netflix Documentary Location & Year Stamp */}
+      {locationStamp && t > 2.4 && !cur.is_cta ? (
+        <div style={{ position: 'absolute', top: 96, left: 54, display: 'flex', alignItems: 'center', gap: 10, backgroundColor: 'rgba(14,12,20,0.72)', padding: '8px 18px', borderRadius: 8, borderLeft: '4px solid #d4a44a' }}>
+          <span style={{ fontFamily: "Georgia, 'DejaVu Serif', serif", fontSize: 22, fontWeight: 700, color: '#f3d284', letterSpacing: 2.2 }}>{locationStamp.toUpperCase()}</span>
+        </div>
+      ) : null}
 
       {t <= 2.4 && hookHeadline ? (
         <div style={{ position: "absolute", top: 125, left: 60, right: 60, display: "flex", justifyContent: "center" }}>
@@ -263,7 +277,7 @@ export const MoneyTrapShort3D: React.FC<ShortProps> = ({
                     fontSize: isActive ? 68 : 62,
                     fontWeight: 700,
                     letterSpacing: 1.6,
-                    color: isActive ? "#6ee7d8" : "#faf6ed",
+                    color: isActive ? "#6ee7d8" : /\d/.test(w.word) ? "#f3d284" : "#faf6ed",
                   }}
                 >
                   {w.word.toUpperCase()}
