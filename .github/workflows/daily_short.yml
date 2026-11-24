@@ -1,11 +1,15 @@
-name: Daily Zero-Cost PanchamDocs Cinema Short (Auto-Healing)
+name: Daily 2 Zero-Cost PanchamDocs Cinema Shorts (Auto-Healing)
 
 on:
   schedule:
-    # Primary Run: 00:15 UTC = 5:45 AM IST (15 min AFTER Cloudflare resets 10,000 free Neurons!) -> publishes ~6:00 AM IST
+    # SHORT #1 (Morning Slot): 00:15 UTC = 5:45 AM IST (after Cloudflare 5:30 AM reset) -> Unlisted 12m -> Public ~6:00 AM IST
     - cron: "15 0 * * *"
-    # Self-Healing Backup Run: 01:00 UTC = 6:30 AM IST (skips in 5s if today's video already uploaded!)
+    # SHORT #1 Self-Healing Backup: 01:00 UTC = 6:30 AM IST (skips in 5s if Morning Short already uploaded)
     - cron: "0 1 * * *"
+    # SHORT #2 (Evening Slot): 12:15 UTC = 5:45 PM IST (USA Morning Prime) -> Unlisted 12m -> Public ~6:00 PM IST
+    - cron: "15 12 * * *"
+    # SHORT #2 Self-Healing Backup: 13:00 UTC = 6:30 PM IST (skips in 5s if Evening Short already uploaded)
+    - cron: "0 13 * * *"
   workflow_dispatch:
     inputs:
       dry_run:
@@ -37,7 +41,7 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Self-Healing Guard (Skip backup cron if today's Short already uploaded)
+      - name: Self-Healing AM/PM Slot Guard (2 Shorts/day — skips backup if slot already uploaded)
         id: guard
         run: |
           if [ "${{ github.event_name }}" != "schedule" ]; then
@@ -50,9 +54,12 @@ jobs:
           from pathlib import Path
 
           ist = timezone(timedelta(hours=5, minutes=30))
-          today_ist = datetime.now(ist).strftime("%Y-%m-%d")
+          now_ist = datetime.now(ist)
+          today_ist = now_ist.strftime("%Y-%m-%d")
+          current_slot = "AM" if now_ist.hour < 12 else "PM"
+
           hist_path = Path("video_history.json")
-          already_done = False
+          slot_done = False
           if hist_path.exists():
               try:
                   items = json.loads(hist_path.read_text(encoding="utf-8"))
@@ -63,16 +70,18 @@ jobs:
                       try:
                           dt = datetime.fromisoformat(ts.replace("Z", "+00:00")).astimezone(ist)
                           if dt.strftime("%Y-%m-%d") == today_ist:
-                              already_done = True
-                              break
+                              item_slot = "AM" if dt.hour < 12 else "PM"
+                              if item_slot == current_slot:
+                                  slot_done = True
+                                  break
                       except Exception:
                           pass
               except Exception:
                   pass
           out_file = os.environ["GITHUB_OUTPUT"]
           with open(out_file, "a", encoding="utf-8") as f:
-              f.write(f"skip={'true' if already_done else 'false'}\n")
-          print(f"Today (IST): {today_ist} | Already uploaded: {already_done}")
+              f.write(f"skip={'true' if slot_done else 'false'}\n")
+          print(f"Today (IST): {today_ist} | Slot: {current_slot} | Already uploaded: {slot_done}")
           EOF
 
       - name: Set up Python 3.11 (with pip cache)
