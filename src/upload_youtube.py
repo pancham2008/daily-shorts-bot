@@ -1,4 +1,4 @@
-"""Hardened YouTube Data API v3 Uploader: validate MP4 -> upload UNLISTED -> wait 12m -> verify processing -> publish PUBLIC."""
+"""Hardened YouTube Data API v3 Uploader: validate MP4 -> upload UNLISTED -> instant Telegram preview alert -> wait 12m -> verify processing -> publish PUBLIC."""
 
 from __future__ import annotations
 
@@ -8,6 +8,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
+from src.notify_telegram import _post_telegram
 from src.render_video import validate_rendered_video
 from src.utils import get_logger, retry_with_backoff
 
@@ -40,9 +41,8 @@ def get_authenticated_service():
     return build("youtube", "v3", credentials=creds)
 
 
-
 def compute_next_ist_publish_at(target_ist_hour: int = 6, target_ist_minute: int = 0) -> str | None:
-    """If current time is between 2:00 AM and 5:45 AM IST, return today's 6:00 AM IST in UTC ISO-8601 for native YouTube scheduling."""
+    """If current time is between 2:00 AM and 5:45 AM IST, return today's target IST time in UTC ISO-8601 for native YouTube scheduling."""
     from datetime import timedelta
 
     now_utc = datetime.now(timezone.utc)
@@ -148,10 +148,17 @@ def upload_short(
     final_privacy = initial_privacy
     processing_note = f"scheduled_public_at_{publish_at_iso}" if publish_at_iso else "direct_upload"
     if publish_at_iso:
-        logger.info("Uploaded early & SCHEDULED for 6:00 AM IST (%s): %s", publish_at_iso, short_url)
+        logger.info("Uploaded early & SCHEDULED for %d:00 AM IST (%s): %s", schedule_ist_hour or 6, publish_at_iso, short_url)
 
     if use_delayed_publish:
         logger.info("Uploaded as UNLISTED first: %s", short_url)
+        # Send instant Telegram notification as soon as the Short enters UNLISTED
+        _post_telegram(
+            f"UNLISTED Preview Ready!\n\n"
+            f"Title: {title}\n"
+            f"Status: UNLISTED (Auto-publishing to PUBLIC in {unlisted_wait_minutes} min after HD check)\n"
+            f"Preview Link: {short_url}"
+        )
         logger.info("Holding in UNLISTED for %d minutes for HD processing & platform checks...", unlisted_wait_minutes)
         total_secs = int(unlisted_wait_minutes * 60)
         elapsed = 0
@@ -167,8 +174,8 @@ def upload_short(
         youtube_pub = get_authenticated_service()
         is_ready, processing_note = verify_video_processing(youtube_pub, video_id)
         extra_polls = 0
-        while is_ready and 'processing=processing' in processing_note and extra_polls < 3:
-            logger.info('YouTube still processing HD (%s); waiting 60s more before Public...', processing_note)
+        while is_ready and "processing=processing" in processing_note and extra_polls < 3:
+            logger.info("YouTube still processing HD (%s); waiting 60s more before Public...", processing_note)
             time.sleep(60)
             extra_polls += 1
             is_ready, processing_note = verify_video_processing(youtube_pub, video_id)
