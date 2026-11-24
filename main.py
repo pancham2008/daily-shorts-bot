@@ -1,4 +1,4 @@
-"""PanchamDocs v9: 5 Strict AI Managers (Script, Scene, Audio/Caption, Video, CEO) + Early 4 AM IST Prep -> 6 AM IST Publish."""
+"""PanchamDocs v14.2: Feedback-Driven AI Managers + Best-Candidate Publish Guarantee + 4 AM IST Prep -> 6 AM IST Publish."""
 
 from __future__ import annotations
 
@@ -7,6 +7,7 @@ import os
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
+from typing import Any
 
 from src.analyze_performance import analyze_channel_performance, load_history, save_history
 from src.channel_ceo_agent import run_ceo_channel_audit
@@ -23,14 +24,14 @@ from src.stage_managers import (
     review_script_stage,
 )
 from src.upload_youtube import upload_short
-from src.visual_evolution_agents import enhance_scenes_with_visual_agents, evolve_visual_memory_after_run
 from src.utils import atomic_write_json, cleanup_temp_outputs, get_logger, safe_read_json
+from src.visual_evolution_agents import enhance_scenes_with_visual_agents, evolve_visual_memory_after_run
 
 logger = get_logger("main")
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="PanchamDocs v9 Multi-Manager Autonomous Shorts Factory")
+    parser = argparse.ArgumentParser(description="PanchamDocs Multi-Manager Autonomous Shorts Factory")
     parser.add_argument("--dry-run", action="store_true", help="Generate & review locally without uploading to YouTube")
     parser.add_argument("--config", default="config.json", help="Path to config.json")
     args = parser.parse_args()
@@ -50,13 +51,13 @@ def main() -> None:
     out_dir = root / "output"
     out_dir.mkdir(parents=True, exist_ok=True)
 
-    preset_name = config.get("preset", "weird_stories")
+    preset_name = config.get("preset", "untold_docs")
     preset = config["presets"].get(preset_name) or next(iter(config["presets"].values()))
     video_cfg = config.get("video", {})
     mod_cfg = config.get("comment_moderation", {})
     qc_cfg = config.get("quality_manager", {})
     max_attempts = int(os.environ.get("MAX_QC_ATTEMPTS", str(qc_cfg.get("max_attempts", 3))))
-    min_score = float(qc_cfg.get("min_score", 8.5))
+    min_score = float(qc_cfg.get("min_score", 8.8))
 
     stage = "init"
     try:
@@ -95,22 +96,24 @@ def main() -> None:
         used_topics = load_used_topics(used_topics_path)
 
         # ------------------------------------------------------------------
-        # STRICT 4-MANAGER STAGE-GATE LOOP (Min Score 8.5/10 at EVERY stage!)
+        # FEEDBACK-DRIVEN 4-MANAGER LOOP + BEST-CANDIDATE PUBLISH GUARANTEE
         # ------------------------------------------------------------------
         manager_feedback = ""
         approved_meta = None
         approved_video: Path | None = None
         final_scores: dict[str, float] = {}
+        best_candidate: dict[str, Any] | None = None
 
         for attempt in range(1, max_attempts + 1):
-            logger.info("=== STRICT PRODUCTION ATTEMPT %d/%d (Min Bar: %.1f/10) ===", attempt, max_attempts, min_score)
+            is_final = attempt == max_attempts
+            logger.info("=== PRODUCTION ATTEMPT %d/%d (Target Bar: %.1f/10) ===", attempt, max_attempts, min_score)
             combined_feedback = strategy["feedback_text"]
             if manager_feedback:
                 combined_feedback = f"{combined_feedback}\n\n{manager_feedback}"
 
-            # STAGE A: Script + Scene Generation -> MANAGER 1 (Script) & MANAGER 2 (Scene Accuracy)
+            # STAGE A: Script + Scene Generation -> MANAGER 1 (Feedback & Auto-Improve) & MANAGER 2 (Auto-Repair Scenes)
             stage = f"script_and_scenes_a{attempt}"
-            logger.info("[3/7] Generating Weird Story + AI Scene Director storyboard...")
+            logger.info("[3/7] Generating Documentary Story + AI Scene Director storyboard...")
             meta = generate_short_script(
                 config=config,
                 used_topics=used_topics,
@@ -118,7 +121,7 @@ def main() -> None:
                 trending_context="",
             )
 
-            m1 = review_script_stage(meta, min_score=min_score)
+            m1 = review_script_stage(meta, min_score=min_score, is_final_attempt=is_final)
             logger.info("MANAGER 1 (Script): approved=%s | score=%.1f/10 | %s", m1["approved"], m1["score"], m1["summary"])
             if not m1["approved"]:
                 manager_feedback = f"SCRIPT MANAGER REJECTED ({m1['score']}/10): {m1['summary']} FIX: {m1['fixes']}"
@@ -126,7 +129,7 @@ def main() -> None:
 
             logger.info("[3b/7] Visual Evolution Agents 1 & 2 upgrading scene micro-details & cinematography...")
             meta["scenes"] = enhance_scenes_with_visual_agents(meta.get("scenes", []), str(meta.get("topic", "")), visual_mem_path)
-            m2 = review_scenes_stage(meta.get("scenes", []), min_score=min_score)
+            m2 = review_scenes_stage(meta.get("scenes", []), min_score=min_score, auto_fix=True)
             logger.info("MANAGER 2 (Scenes): approved=%s | score=%.1f/10 | %s", m2["approved"], m2["score"], m2["summary"])
             if not m2["approved"]:
                 manager_feedback = f"SCENE MANAGER REJECTED ({m2['score']}/10): {m2['summary']} FIX: {m2['fixes']}"
@@ -146,9 +149,9 @@ def main() -> None:
                 script_text=meta["script"],
                 mp3_path=mp3_path,
                 captions_json_path=captions_path,
-                voice=config.get("voice", "en-US-AndrewMultilingualNeural"),
-                rate=config.get("voice_rate", "+6%"),
-                pitch=config.get("voice_pitch", "+0Hz"),
+                voice=config.get("voice", "en-US-BrianMultilingualNeural"),
+                rate=config.get("voice_rate", "+4%"),
+                pitch=config.get("voice_pitch", "-1Hz"),
                 max_words_per_caption=int(video_cfg.get("max_words_per_caption", 3)),
             )
 
@@ -159,9 +162,9 @@ def main() -> None:
                 manager_feedback = f"AUDIO/CAPTION MANAGER REJECTED: {m3['summary']} FIX: {m3['fixes']}"
                 continue
 
-            # STAGE C: Render Video -> MANAGER 4 (Final Video Quality Gate)
+            # STAGE C: Render Video -> MANAGER 4 (10-Member Master Audit Board)
             stage = f"render_video_a{attempt}"
-            logger.info("[5/7] Rendering 1080x1920 Vintage Paper-Cutout Short...")
+            logger.info("[5/7] Rendering 1080x1920 8-Step FLUX Cinema Short...")
             render_short_video(
                 audio_path=mp3_path,
                 captions=captions,
@@ -175,36 +178,75 @@ def main() -> None:
                 gl_renderer=str(video_cfg.get("gl_renderer", "swangle")),
             )
 
-            rendered_scenes = safe_read_json(root / 'remotion' / 'render_props.json', {}).get('scenes', meta.get('scenes', []))
+            rendered_scenes = safe_read_json(root / "remotion" / "render_props.json", {}).get("scenes", meta.get("scenes", []))
             m4 = review_final_video_stage(video_path, meta=meta, scenes=rendered_scenes, min_score=min_score)
             logger.info("MANAGER 4 (Final Video): approved=%s | score=%.1f/10 | %s", m4["approved"], m4["score"], m4["summary"])
-            if not m4["approved"]:
-                delete_rejected_artifacts(video_path, mp3_path, captions_path, storyboard_path)
-                manager_feedback = f"FINAL VIDEO MANAGER REJECTED: {m4['summary']} FIX: {m4['fixes']}"
-                continue
 
-            approved_meta = meta
-            approved_video = video_path
-            final_scores = {"script": m1["score"], "scenes": m2["score"], "audio": m3["score"], "video": m4["score"]}
-            logger.info("ALL STAGE MANAGERS & 10-MEMBER BOARD APPROVED! Scores=%s", final_scores)
-            evolve_visual_memory_after_run(visual_mem_path, str(meta.get("topic", "")), m4["score"], m4.get("summary", ""))
-            break
+            cur_scores = {"script": m1["score"], "scenes": m2["score"], "audio": m3["score"], "video": m4["score"]}
+
+            if m4["approved"]:
+                if best_candidate and best_candidate["video_path"] != video_path:
+                    delete_rejected_artifacts(*best_candidate["artifacts"])
+                approved_meta = meta
+                approved_video = video_path
+                final_scores = cur_scores
+                logger.info("ALL STAGE MANAGERS & 10-MEMBER BOARD APPROVED! Scores=%s", final_scores)
+                evolve_visual_memory_after_run(visual_mem_path, str(meta.get("topic", "")), m4["score"], m4.get("summary", ""))
+                break
+
+            # Keep the highest-scoring technically valid rendered video as fallback so we never lose a daily publish!
+            if m4.get("technical_ok", False):
+                if best_candidate is None or m4["score"] > best_candidate["score"]:
+                    if best_candidate:
+                        delete_rejected_artifacts(*best_candidate["artifacts"])
+                    best_candidate = {
+                        "score": m4["score"],
+                        "meta": meta,
+                        "video_path": video_path,
+                        "scores": cur_scores,
+                        "summary": m4.get("summary", ""),
+                        "artifacts": (video_path, mp3_path, captions_path, storyboard_path),
+                    }
+                else:
+                    delete_rejected_artifacts(video_path, mp3_path, captions_path, storyboard_path)
+            else:
+                delete_rejected_artifacts(video_path, mp3_path, captions_path, storyboard_path)
+
+            manager_feedback = f"FINAL VIDEO MANAGER REJECTED ({m4['score']}/10): {m4['summary']} FIX: {m4['fixes']}"
+
+        # Best-effort publish fallback: if no attempt hit 8.8/10, publish the highest-scoring technically valid video!
+        if (not approved_video or not approved_meta) and best_candidate:
+            approved_meta = best_candidate["meta"]
+            approved_video = best_candidate["video_path"]
+            final_scores = best_candidate["scores"]
+            logger.warning(
+                "No attempt reached %.1f/10 — finishing & publishing BEST improved candidate (video %.1f/10, all=%s)!",
+                min_score,
+                best_candidate["score"],
+                final_scores,
+            )
+            evolve_visual_memory_after_run(
+                visual_mem_path,
+                str(approved_meta.get("topic", "")),
+                best_candidate["score"],
+                best_candidate["summary"],
+            )
 
         if not approved_video or not approved_meta:
-            msg = f"Stage Managers rejected all {max_attempts} attempts (min bar {min_score}/10). Last reason: {manager_feedback}"
+            msg = f"All {max_attempts} attempts failed technical integrity checks. Last reason: {manager_feedback}"
             logger.error(msg)
             send_failure_alert("stage_managers_rejected_all", msg)
             sys.exit(1)
 
         if args.dry_run:
-            logger.info("[6/7] Dry-run enabled — ALL 4 MANAGERS APPROVED: %s (%s)", approved_video.name, final_scores)
+            logger.info("[6/7] Dry-run enabled — READY TO PUBLISH: %s (%s)", approved_video.name, final_scores)
             cleanup_temp_outputs(out_dir, keep_latest=2)
             return
 
         stage = "youtube_upload"
         wait_mins = int(os.environ.get("UNLISTED_WAIT_MINUTES", str(config.get("unlisted_wait_minutes", 12))))
         sched_hour = config.get("publish_ist_hour", 6)
-        logger.info("[6/7] Uploading APPROVED Short (Early 4AM run -> Scheduled 6AM IST | Manual run -> Unlisted %dm -> Public)...", wait_mins)
+        logger.info("[6/7] Uploading Short (Early 4AM run -> Scheduled 6AM IST | Manual run -> Unlisted %dm -> Public)...", wait_mins)
         merged_tags = list(dict.fromkeys(approved_meta.get("tags", []) + preset.get("default_tags", [])))[:15]
         history = load_history(history_path)
         result = upload_short(
@@ -247,7 +289,7 @@ def main() -> None:
         logger.info("[7/7] Sending Telegram CEO & Stage-Manager Report...")
         avg_qc = round(sum(final_scores.values()) / max(1, len(final_scores)), 1)
         send_telegram_report(
-            title=f"[ALL 4 MANAGERS {avg_qc}/10] {approved_meta['title']}",
+            title=f"[MANAGERS {avg_qc}/10] {approved_meta['title']}",
             topic=f"[{chosen_type}] {approved_meta['topic']} | {ceo_result['summary']}",
             url=result.get("url", ""),
             hook_style=chosen_hook,
