@@ -1,4 +1,4 @@
-"""PanchamDocs v15: Daily 2 Shorts + Dedicated Agent 1 (Flaw Hunter) & Agent 2 (Flaw Fixer) + Auto-Fallback Cinema."""
+"""PanchamDocs v15.1: Daily 2 Shorts + USA Trending News & SEO Agent + Dedicated Flaw Hunter & Fixer Duo + Auto-Fallback Cinema."""
 
 from __future__ import annotations
 
@@ -11,6 +11,7 @@ from typing import Any
 
 from src.analyze_performance import analyze_channel_performance, load_history, save_history
 from src.channel_ceo_agent import run_ceo_channel_audit
+from src.fetch_trending import fetch_trending_headlines, optimize_viral_tags_and_hashtags
 from src.flaw_hunter_fixer_agents import run_flaw_hunter_and_fixer_loop
 from src.generate_script import generate_short_script, load_used_topics, save_used_topic
 from src.generate_voice import generate_voiceover
@@ -32,7 +33,7 @@ logger = get_logger("main")
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="PanchamDocs v15 Daily 2-Shorts Autonomous Factory")
+    parser = argparse.ArgumentParser(description="PanchamDocs v15.1 Daily 2-Shorts Autonomous Factory")
     parser.add_argument("--dry-run", action="store_true", help="Generate & review locally without uploading to YouTube")
     parser.add_argument("--config", default="config.json", help="Path to config.json")
     args = parser.parse_args()
@@ -49,6 +50,7 @@ def main() -> None:
     replied_path = root / "replied_comments.json"
     ceo_log_path = root / "ceo_decisions.json"
     visual_mem_path = root / "visual_memory.json"
+    trending_ideas_path = root / "trending_ideas.json"
     out_dir = root / "output"
     out_dir.mkdir(parents=True, exist_ok=True)
 
@@ -96,6 +98,16 @@ def main() -> None:
         part2_target = strategy["part2_target"]
         used_topics = load_used_topics(used_topics_path)
 
+        # USA Trending News + Google Trends + Daily Ideas Agent
+        stage = "usa_trending_research"
+        logger.info("[2b/7] USA Trend & Ideas Agent gathering fresh USA documentary news & Google Trends...")
+        trending_context = fetch_trending_headlines(
+            used_topics=used_topics,
+            max_items=6,
+            category=chosen_type,
+            ideas_save_path=trending_ideas_path,
+        )
+
         manager_feedback = ""
         approved_meta = None
         approved_video: Path | None = None
@@ -109,14 +121,14 @@ def main() -> None:
             if manager_feedback:
                 combined_feedback = f"{combined_feedback}\n\n{manager_feedback}"
 
-            # STAGE A: Generate Documentary Story + Scenes -> Dedicated Agent 1 (Flaw Hunter) & Agent 2 (Flaw Fixer)
+            # STAGE A: Generate Documentary Story + Scenes -> Agent 1 (Flaw Hunter) & Agent 2 (Flaw Fixer)
             stage = f"script_and_scenes_a{attempt}"
             logger.info("[3/7] Generating Documentary Story + AI Scene Director storyboard...")
             meta = generate_short_script(
                 config=config,
                 used_topics=used_topics,
                 analytics_feedback=combined_feedback,
-                trending_context="",
+                trending_context=trending_context,
             )
 
             logger.info("[3a/7] Running Dedicated Agent 1 (Flaw Hunter) -> Agent 2 (Flaw Fixer) Loop...")
@@ -237,6 +249,15 @@ def main() -> None:
             logger.error(msg)
             send_failure_alert("stage_managers_rejected_all", msg)
             sys.exit(1)
+
+        # Dedicated USA Viral SEO Tags & Hashtags Optimizer right before upload
+        stage = "usa_seo_optimization"
+        logger.info("[5b/7] USA Viral SEO Agent optimizing Title, 15 USA Search Tags & Targeted Hashtags...")
+        approved_meta = optimize_viral_tags_and_hashtags(
+            approved_meta,
+            pillar=chosen_type,
+            trending_context=trending_context,
+        )
 
         if args.dry_run:
             logger.info("[6/7] Dry-run enabled — READY TO PUBLISH: %s (%s)", approved_video.name, final_scores)
