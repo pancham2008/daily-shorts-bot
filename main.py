@@ -1,4 +1,4 @@
-"""PanchamDocs v14.2: Feedback-Driven AI Managers + Best-Candidate Publish Guarantee + 4 AM IST Prep -> 6 AM IST Publish."""
+"""PanchamDocs v15: Daily 2 Shorts + Dedicated Agent 1 (Flaw Hunter) & Agent 2 (Flaw Fixer) + Auto-Fallback Cinema."""
 
 from __future__ import annotations
 
@@ -11,6 +11,7 @@ from typing import Any
 
 from src.analyze_performance import analyze_channel_performance, load_history, save_history
 from src.channel_ceo_agent import run_ceo_channel_audit
+from src.flaw_hunter_fixer_agents import run_flaw_hunter_and_fixer_loop
 from src.generate_script import generate_short_script, load_used_topics, save_used_topic
 from src.generate_voice import generate_voiceover
 from src.notify_telegram import send_failure_alert, send_telegram_report
@@ -31,7 +32,7 @@ logger = get_logger("main")
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="PanchamDocs Multi-Manager Autonomous Shorts Factory")
+    parser = argparse.ArgumentParser(description="PanchamDocs v15 Daily 2-Shorts Autonomous Factory")
     parser.add_argument("--dry-run", action="store_true", help="Generate & review locally without uploading to YouTube")
     parser.add_argument("--config", default="config.json", help="Path to config.json")
     args = parser.parse_args()
@@ -95,9 +96,6 @@ def main() -> None:
         part2_target = strategy["part2_target"]
         used_topics = load_used_topics(used_topics_path)
 
-        # ------------------------------------------------------------------
-        # FEEDBACK-DRIVEN 4-MANAGER LOOP + BEST-CANDIDATE PUBLISH GUARANTEE
-        # ------------------------------------------------------------------
         manager_feedback = ""
         approved_meta = None
         approved_video: Path | None = None
@@ -111,7 +109,7 @@ def main() -> None:
             if manager_feedback:
                 combined_feedback = f"{combined_feedback}\n\n{manager_feedback}"
 
-            # STAGE A: Script + Scene Generation -> MANAGER 1 (Feedback & Auto-Improve) & MANAGER 2 (Auto-Repair Scenes)
+            # STAGE A: Generate Documentary Story + Scenes -> Dedicated Agent 1 (Flaw Hunter) & Agent 2 (Flaw Fixer)
             stage = f"script_and_scenes_a{attempt}"
             logger.info("[3/7] Generating Documentary Story + AI Scene Director storyboard...")
             meta = generate_short_script(
@@ -120,6 +118,10 @@ def main() -> None:
                 analytics_feedback=combined_feedback,
                 trending_context="",
             )
+
+            logger.info("[3a/7] Running Dedicated Agent 1 (Flaw Hunter) -> Agent 2 (Flaw Fixer) Loop...")
+            hf_report = run_flaw_hunter_and_fixer_loop(meta, min_score=min_score, max_rounds=3)
+            logger.info("HUNTER+FIXER DUO RESULT: score=%.1f/10 | %s", hf_report.get("score", 0.0), hf_report.get("verdict", ""))
 
             m1 = review_script_stage(meta, min_score=min_score, is_final_attempt=is_final)
             logger.info("MANAGER 1 (Script): approved=%s | score=%.1f/10 | %s", m1["approved"], m1["score"], m1["summary"])
@@ -135,7 +137,7 @@ def main() -> None:
                 manager_feedback = f"SCENE MANAGER REJECTED ({m2['score']}/10): {m2['summary']} FIX: {m2['fixes']}"
                 continue
 
-            # STAGE B: Voiceover + Captions -> MANAGER 3 (Audio & Caption Integrity)
+            # STAGE B: Voiceover + Captions -> MANAGER 3
             stamp = datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%S")
             mp3_path = out_dir / f"voice_{stamp}_a{attempt}.mp3"
             captions_path = out_dir / f"captions_{stamp}_a{attempt}.json"
@@ -164,7 +166,7 @@ def main() -> None:
 
             # STAGE C: Render Video -> MANAGER 4 (10-Member Master Audit Board)
             stage = f"render_video_a{attempt}"
-            logger.info("[5/7] Rendering 1080x1920 8-Step FLUX Cinema Short...")
+            logger.info("[5/7] Rendering 1080x1920 3-Layer Auto-Fallback Cinema Short...")
             render_short_video(
                 audio_path=mp3_path,
                 captions=captions,
@@ -194,7 +196,6 @@ def main() -> None:
                 evolve_visual_memory_after_run(visual_mem_path, str(meta.get("topic", "")), m4["score"], m4.get("summary", ""))
                 break
 
-            # Keep the highest-scoring technically valid rendered video as fallback so we never lose a daily publish!
             if m4.get("technical_ok", False):
                 if best_candidate is None or m4["score"] > best_candidate["score"]:
                     if best_candidate:
@@ -214,7 +215,6 @@ def main() -> None:
 
             manager_feedback = f"FINAL VIDEO MANAGER REJECTED ({m4['score']}/10): {m4['summary']} FIX: {m4['fixes']}"
 
-        # Best-effort publish fallback: if no attempt hit 8.8/10, publish the highest-scoring technically valid video!
         if (not approved_video or not approved_meta) and best_candidate:
             approved_meta = best_candidate["meta"]
             approved_video = best_candidate["video_path"]
@@ -246,7 +246,7 @@ def main() -> None:
         stage = "youtube_upload"
         wait_mins = int(os.environ.get("UNLISTED_WAIT_MINUTES", str(config.get("unlisted_wait_minutes", 12))))
         sched_hour = config.get("publish_ist_hour", 6)
-        logger.info("[6/7] Uploading Short (Early 4AM run -> Scheduled 6AM IST | Manual run -> Unlisted %dm -> Public)...", wait_mins)
+        logger.info("[6/7] Uploading Short (Unlisted %dm with instant Telegram preview -> Public)...", wait_mins)
         merged_tags = list(dict.fromkeys(approved_meta.get("tags", []) + preset.get("default_tags", [])))[:15]
         history = load_history(history_path)
         result = upload_short(
