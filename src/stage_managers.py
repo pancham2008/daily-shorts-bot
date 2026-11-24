@@ -10,6 +10,7 @@ import urllib.request
 from pathlib import Path
 from typing import Any
 
+from src.llm_router import call_llm_json
 from src.render_video import validate_rendered_video
 from src.scene_director import direct_scenes_for_script
 from src.utils import get_logger
@@ -30,54 +31,13 @@ TEN_SPECIALIST_CRITICS = [
 ]
 
 
-def _groq_json(
-    prompt: str,
-    max_tokens: int = 2400,
-    tag: str = "board",
-    system_prompt: str | None = None,
-    temperature: float = 0.25,
-) -> dict[str, Any] | None:
-    api_key = os.environ.get("GEMINI_API_KEY", "").strip()
-    if not api_key.startswith("gsk_"):
+def _groq_json(prompt: str, max_tokens: int = 2400, tag: str = "board", system_prompt: str | None = None, temperature: float = 0.25) -> dict[str, Any] | None:
+    try:
+        sys_msg = system_prompt or "You are a senior Animated Documentary Executive Producer. Return ONLY valid JSON."
+        return call_llm_json(sys_msg, prompt, temperature=temperature, max_tokens=max_tokens, tag=tag)
+    except Exception as exc:
+        logger.warning("[%s] LLM audit skipped: %s", tag, exc)
         return None
-    sys_msg = system_prompt or (
-        "You are a senior Netflix documentary Executive Producer. "
-        "Grade fairly and strictly against the rubric provided. Return ONLY valid JSON."
-    )
-    for model in ("openai/gpt-oss-120b", "openai/gpt-oss-20b", "qwen/qwen3.8-27b"):
-        body_obj: dict[str, Any] = {
-            "model": model,
-            "messages": [
-                {"role": "system", "content": sys_msg},
-                {"role": "user", "content": prompt},
-            ],
-            "temperature": temperature,
-            "max_tokens": max(2400, max_tokens),
-        }
-        if "gpt-oss" in model:
-            body_obj["reasoning_effort"] = "low"
-
-        payload = json.dumps(body_obj).encode("utf-8")
-        req = urllib.request.Request(
-            "https://api.groq.com/openai/v1/chat/completions",
-            data=payload,
-            headers={
-                "Authorization": f"Bearer {api_key}",
-                "Content-Type": "application/json",
-                "User-Agent": "daily-shorts-bot/14.2",
-            },
-            method="POST",
-        )
-        try:
-            with urllib.request.urlopen(req, timeout=50) as resp:
-                raw = json.loads(resp.read().decode("utf-8"))["choices"][0]["message"].get("content") or ""
-                s, e = raw.find("{"), raw.rfind("}")
-                if s == -1 or e <= s:
-                    raise ValueError("No JSON object in LLM response")
-                return json.loads(re.sub(r",\s*([}\]])", r"\1", raw[s : e + 1]), strict=False)
-        except Exception as exc:
-            logger.warning("[%s] model %s skipped: %s", tag, model, exc)
-    return None
 
 
 def _check_script_hard_rules(script: str) -> list[str]:
@@ -366,8 +326,8 @@ def review_final_video_stage(
     sc_list = scenes or []
     has_cf = bool(os.environ.get("CLOUDFLARE_ACCOUNT_ID", "").strip() and os.environ.get("CLOUDFLARE_API_TOKEN", "").strip())
     if has_cf and sc_list:
-        art_ok = sum(1 for s in sc_list if s.get("imageSrc"))
-        if art_ok / float(len(sc_list)) < 0.85:
+        art_ok = sum(1 for s in sc_list if s.get("imageSrc") and s.get("art_source", "ai_flux") == "ai_flux")
+        if art_ok / float(len(sc_list)) < 0.90:
             return {
                 "approved": False,
                 "technical_ok": False,
