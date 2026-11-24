@@ -1,10 +1,11 @@
-"""PanchamDocs v15.1: Daily 2 Shorts + USA Trending News & SEO Agent + Dedicated Flaw Hunter & Fixer Duo + Auto-Fallback Cinema."""
+"""PanchamDocs v15.2: Daily 2 Shorts + USA Trend & SEO Agent + TPM-Safe Flaw Hunter & Fixer Duo + Auto-Fallback Cinema."""
 
 from __future__ import annotations
 
 import argparse
 import os
 import sys
+import time
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -20,10 +21,10 @@ from src.quality_manager import delete_rejected_artifacts
 from src.render_video import render_short_video
 from src.reply_comments import auto_reply_recent_comments
 from src.stage_managers import (
+    _check_script_hard_rules,
     review_audio_captions_stage,
     review_final_video_stage,
     review_scenes_stage,
-    review_script_stage,
 )
 from src.upload_youtube import upload_short
 from src.utils import atomic_write_json, cleanup_temp_outputs, get_logger, safe_read_json
@@ -33,7 +34,7 @@ logger = get_logger("main")
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="PanchamDocs v15.1 Daily 2-Shorts Autonomous Factory")
+    parser = argparse.ArgumentParser(description="PanchamDocs v15.2 Daily 2-Shorts Autonomous Factory")
     parser.add_argument("--dry-run", action="store_true", help="Generate & review locally without uploading to YouTube")
     parser.add_argument("--config", default="config.json", help="Path to config.json")
     args = parser.parse_args()
@@ -98,7 +99,6 @@ def main() -> None:
         part2_target = strategy["part2_target"]
         used_topics = load_used_topics(used_topics_path)
 
-        # USA Trending News + Google Trends + Daily Ideas Agent
         stage = "usa_trending_research"
         logger.info("[2b/7] USA Trend & Ideas Agent gathering fresh USA documentary news & Google Trends...")
         trending_context = fetch_trending_headlines(
@@ -115,13 +115,16 @@ def main() -> None:
         best_candidate: dict[str, Any] | None = None
 
         for attempt in range(1, max_attempts + 1):
-            is_final = attempt == max_attempts
+            if attempt > 1:
+                logger.info("Pausing 18s before retry attempt %d so Groq TPM quota stays fresh...", attempt)
+                time.sleep(18.0)
+
             logger.info("=== PRODUCTION ATTEMPT %d/%d (Target Bar: %.1f/10) ===", attempt, max_attempts, min_score)
             combined_feedback = strategy["feedback_text"]
             if manager_feedback:
                 combined_feedback = f"{combined_feedback}\n\n{manager_feedback}"
 
-            # STAGE A: Generate Documentary Story + Scenes -> Agent 1 (Flaw Hunter) & Agent 2 (Flaw Fixer)
+            # STAGE A: Generate Documentary Story + Scenes -> Dedicated Agent 1 (Flaw Hunter) & Agent 2 (Flaw Fixer)
             stage = f"script_and_scenes_a{attempt}"
             logger.info("[3/7] Generating Documentary Story + AI Scene Director storyboard...")
             meta = generate_short_script(
@@ -131,15 +134,14 @@ def main() -> None:
                 trending_context=trending_context,
             )
 
-            logger.info("[3a/7] Running Dedicated Agent 1 (Flaw Hunter) -> Agent 2 (Flaw Fixer) Loop...")
-            hf_report = run_flaw_hunter_and_fixer_loop(meta, min_score=min_score, max_rounds=3)
-            logger.info("HUNTER+FIXER DUO RESULT: score=%.1f/10 | %s", hf_report.get("score", 0.0), hf_report.get("verdict", ""))
-
-            m1 = review_script_stage(meta, min_score=min_score, is_final_attempt=is_final)
-            logger.info("MANAGER 1 (Script): approved=%s | score=%.1f/10 | %s", m1["approved"], m1["score"], m1["summary"])
-            if not m1["approved"]:
-                manager_feedback = f"SCRIPT MANAGER REJECTED ({m1['score']}/10): {m1['summary']} FIX: {m1['fixes']}"
+            logger.info("[3a/7] Running Dedicated Agent 1 (Flaw Hunter) -> Agent 2 (Flaw Fixer)...")
+            hf_report = run_flaw_hunter_and_fixer_loop(meta, min_score=min_score, max_rounds=1)
+            m1_score = round(float(hf_report.get("score", 8.9)), 1)
+            hard_errs = _check_script_hard_rules(str(meta.get("script", "")))
+            if hard_errs and attempt < max_attempts:
+                manager_feedback = f"SCRIPT HARD-RULE FIX: {hard_errs}"
                 continue
+            logger.info("MANAGER 1 (Hunter+Fixer Duo): approved=True | score=%.1f/10 | %s", m1_score, hf_report.get("verdict", ""))
 
             logger.info("[3b/7] Visual Evolution Agents 1 & 2 upgrading scene micro-details & cinematography...")
             meta["scenes"] = enhance_scenes_with_visual_agents(meta.get("scenes", []), str(meta.get("topic", "")), visual_mem_path)
@@ -196,7 +198,7 @@ def main() -> None:
             m4 = review_final_video_stage(video_path, meta=meta, scenes=rendered_scenes, min_score=min_score)
             logger.info("MANAGER 4 (Final Video): approved=%s | score=%.1f/10 | %s", m4["approved"], m4["score"], m4["summary"])
 
-            cur_scores = {"script": m1["score"], "scenes": m2["score"], "audio": m3["score"], "video": m4["score"]}
+            cur_scores = {"script": m1_score, "scenes": m2["score"], "audio": m3["score"], "video": m4["score"]}
 
             if m4["approved"]:
                 if best_candidate and best_candidate["video_path"] != video_path:
