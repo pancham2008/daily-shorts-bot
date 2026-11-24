@@ -1,15 +1,14 @@
 {
-  "generation": 3,
+  "generation": 4,
   "master_visual_rules": [
-    "Mount a 65mm anamorphic T2.0 lens with a custom diffusion filter to exaggerate the oval bokeh and introduce subtle chromatic flares that stretch across the frame, amplifying cinematic breadth.",
-    "Integrate a programmable LED mist rig synchronized to the scene's motion, projecting fine ash particles that catch backlight and create dynamic volumetric ribbons in mid‑air.",
-    "Add a dual‑layer macro rig: a 100mm macro lens for extreme skin‑pore detail combined with a 50mm tilt‑shift lens for selective focus on wet surfaces, using sub‑surface scattering shaders to render realistic sheen and film‑grain sync."
+    "Deploy a motorized variable ND filter on the 65mm anamorphic lens to dynamically control exposure during mist sequences, preserving highlight detail while deepening shadows for richer contrast.",
+    "Integrate a synchronized 12‑channel RGB LED array behind the programmable mist rig to color‑grade volumetric ribbons in‑camera, allowing real‑time atmospheric hues without post‑production grading.",
+    "Add a high‑speed 4K/240fps capture mode on the macro rig with a stacked sensor for ultra‑slow motion of water droplets and ash particles, revealing micro‑physics with crystal‑clear clarity."
   ],
   "visual_avoid_rules": [
-    "Do not employ centered, dead‑center compositions that flatten depth; always offset the primary subject with a foreground element in shallow focus.",
-    "Reject any use of flat, unmodulated key lighting; ensure every key light is complemented by rim or bounce to preserve surface texture.",
-    "Exclude any post‑production overlays, graphics, or UI elements that intrude on the pure image plane."
+    "Never use static, uniform backlights that flatten the mist; always incorporate moving rim or edge lighting to sculpt depth.",
+    "Avoid any digital depth‑of‑field simulation; all focus shifts must be achieved optically with the tilt‑shift macro rig."
   ],
-  "latest_upgrade_note": "Combined ultra‑wide anamorphic optics with programmable volumetric mist and dual macro rigs for hyper‑real texture and depth.",
-  "updated_at": "2026-11-24T07:15:33.782025+00:00"
+  "latest_upgrade_note": "Introducing in‑camera dynamic ND and RGB mist lighting plus ultra‑slow‑mo macro capture to amplify texture, depth, and atmospheric richness.",
+  "updated_at": "2026-11-24T13:34:34.362818+00:00"
 }

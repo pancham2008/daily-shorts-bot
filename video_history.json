@@ -21,7 +21,7 @@
       "likes": 0,
       "comments": 0,
       "score": 1.0,
-      "last_checked": "2026-11-24T07:08:06.154394+00:00"
+      "last_checked": "2026-11-24T13:27:26.390799+00:00"
     },
     {
       "video_id": "T_I-ewbpc6I",
@@ -40,11 +40,11 @@
         "video": 9.08
       },
       "metrics_status": "api_ok",
-      "views": 19,
-      "likes": 1,
+      "views": 44,
+      "likes": 2,
       "comments": 0,
-      "score": 114.0,
-      "last_checked": "2026-11-24T07:08:06.154394+00:00"
+      "score": 164.91,
+      "last_checked": "2026-11-24T13:27:26.390799+00:00"
     },
     {
       "video_id": "E4fdIeblvuk",
@@ -61,6 +61,29 @@
         "scenes": 9.1,
         "audio": 9.5,
         "video": 9.11
+      },
+      "metrics_status": "api_ok",
+      "views": 344,
+      "likes": 28,
+      "comments": 1,
+      "score": 971.33,
+      "last_checked": "2026-11-24T13:27:26.390799+00:00"
+    },
+    {
+      "video_id": "P9zSM15ipDQ",
+      "url": "https://www.youtube.com/shorts/P9zSM15ipDQ",
+      "topic": "historical_mysteries_treasures",
+      "title": "Oak Island's 200‑Year Secret: The Treasure That Vanished #Shorts",
+      "video_type": "historical_mysteries_treasures",
+      "hook_style": "unsolved_question",
+      "uploaded_at": "2026-11-24T13:46:42.674081+00:00",
+      "privacy_status": "public",
+      "processing_status": "upload=processed, processing=succeeded",
+      "manager_scores": {
+        "script": 8.9,
+        "scenes": 9.1,
+        "audio": 9.5,
+        "video": 9.09
       },
       "metrics_status": "pending",
       "views": null,
