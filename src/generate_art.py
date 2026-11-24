@@ -1,7 +1,8 @@
-"""3-Layer Zero-Downtime Cinema Art Engine (₹0 Forever):
-Layer 1: Cloudflare Workers AI Account #1 (@cf/black-forest-labs/flux-1-schnell, 6 steps)
-Layer 2: Optional Cloudflare Workers AI Account #2 (auto-switch on 429 / daily quota)
-Layer 3: Always-On Wikimedia Commons HD Documentary Photo Fallback (no API key, never fails)
+"""100% Monetization-Safe (Apache 2.0 Commercial) Cinema Art Engine for @PanchamDocs:
+Primary: Cloudflare FLUX.2 Klein 4B (@cf/black-forest-labs/flux-2-klein-4b — ~104 Neurons/img, Apache 2.0)
+Fallback 1: Cloudflare FLUX.1 Schnell (@cf/black-forest-labs/flux-1-schnell — ~58-99 Neurons/img, Apache 2.0)
+Fallback 2: Optional Cloudflare Account #2
+Fallback 3: Wikimedia Commons Public Domain / CC Documentary Photos
 """
 
 from __future__ import annotations
@@ -14,6 +15,7 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
+import uuid
 from pathlib import Path
 from typing import Any
 
@@ -53,13 +55,11 @@ class CloudflareQuotaExhausted(RuntimeError):
 
 
 def _get_cloudflare_accounts() -> list[tuple[str, str, str]]:
-    """Return all configured (label, account_id, api_token) Cloudflare accounts in priority order."""
     accounts: list[tuple[str, str, str]] = []
     acc1 = os.environ.get("CLOUDFLARE_ACCOUNT_ID", "").strip()
     tok1 = os.environ.get("CLOUDFLARE_API_TOKEN", "").strip()
     if acc1 and tok1:
         accounts.append(("Cloudflare#1", acc1, tok1))
-
     acc2 = os.environ.get("CLOUDFLARE_ACCOUNT_ID_2", "").strip()
     tok2 = os.environ.get("CLOUDFLARE_API_TOKEN_2", "").strip()
     if acc2 and tok2:
@@ -67,96 +67,95 @@ def _get_cloudflare_accounts() -> list[tuple[str, str, str]]:
     return accounts
 
 
-def _call_cloudflare_flux(account_id: str, api_token: str, prompt: str, steps: int = 6) -> bytes:
+def _encode_multipart(fields: dict[str, str]) -> tuple[bytes, str]:
+    boundary = f"----PanchamDocsBoundary{uuid.uuid4().hex}"
+    chunks: list[bytes] = []
+    for k, v in fields.items():
+        chunks.append(f"--{boundary}\r\n".encode("utf-8"))
+        chunks.append(f'Content-Disposition: form-data; name="{k}"\r\n\r\n'.encode("utf-8"))
+        chunks.append(f"{v}\r\n".encode("utf-8"))
+    chunks.append(f"--{boundary}--\r\n".encode("utf-8"))
+    return b"".join(chunks), f"multipart/form-data; boundary={boundary}"
+
+
+def _decode_cf_image_response(raw: bytes, ctype: str) -> bytes:
+    if "image/" in ctype:
+        return raw
+    data = json.loads(raw.decode("utf-8"))
+    b64_img = (data.get("result") or {}).get("image") or data.get("image")
+    if not b64_img:
+        raise RuntimeError(f"Cloudflare returned no image: {str(data)[:220]}")
+    return base64.b64decode(b64_img)
+
+
+def _call_flux2_klein_4b(account_id: str, api_token: str, prompt: str) -> bytes:
+    """Primary: FLUX.2 Klein 4B (Apache 2.0 Commercial-Safe, ~104 Neurons/img, multipart/form-data)."""
+    url = f"https://api.cloudflare.com/client/v4/accounts/{account_id}/ai/run/@cf/black-forest-labs/flux-2-klein-4b"
+    body, content_type = _encode_multipart({"prompt": prompt[:1800], "width": "768", "height": "1024", "steps": "4"})
+    req = urllib.request.Request(
+        url,
+        data=body,
+        headers={"Authorization": f"Bearer {api_token}", "Content-Type": content_type, "User-Agent": "daily-shorts-bot/16.0"},
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=60) as resp:
+            return _decode_cf_image_response(resp.read(), resp.headers.get("Content-Type", ""))
+    except urllib.error.HTTPError as err:
+        err_body = err.read().decode("utf-8", errors="ignore")[:350]
+        low = err_body.lower()
+        if err.code == 429 and ("10,000" in low or "daily free allocation" in low or "4006" in low or "3036" in low):
+            raise CloudflareQuotaExhausted(f"Daily 10,000 free Neurons exhausted: {err_body}") from err
+        raise RuntimeError(f"FLUX2-4B HTTP {err.code}: {err_body}") from err
+
+
+def _call_flux1_schnell(account_id: str, api_token: str, prompt: str, steps: int = 6) -> bytes:
+    """Fallback: FLUX.1 Schnell (Apache 2.0 Commercial-Safe, ~58-99 Neurons/img, JSON)."""
     url = f"https://api.cloudflare.com/client/v4/accounts/{account_id}/ai/run/@cf/black-forest-labs/flux-1-schnell"
     payload = json.dumps({"prompt": prompt[:1800], "steps": max(4, min(8, steps))}).encode("utf-8")
     req = urllib.request.Request(
         url,
         data=payload,
-        headers={
-            "Authorization": f"Bearer {api_token}",
-            "Content-Type": "application/json",
-            "User-Agent": "daily-shorts-bot/14.4",
-        },
+        headers={"Authorization": f"Bearer {api_token}", "Content-Type": "application/json", "User-Agent": "daily-shorts-bot/16.0"},
         method="POST",
     )
     try:
         with urllib.request.urlopen(req, timeout=60) as resp:
-            raw = resp.read()
-            ctype = resp.headers.get("Content-Type", "")
-            if "image/" in ctype:
-                return raw
-            data = json.loads(raw.decode("utf-8"))
-            b64_img = (data.get("result") or {}).get("image") or data.get("image")
-            if not b64_img:
-                raise RuntimeError(f"Cloudflare FLUX returned no image: {str(data)[:220]}")
-            return base64.b64decode(b64_img)
+            return _decode_cf_image_response(resp.read(), resp.headers.get("Content-Type", ""))
     except urllib.error.HTTPError as err:
-        err_body = ""
-        try:
-            err_body = err.read().decode("utf-8", errors="ignore")[:350]
-        except Exception:
-            pass
+        err_body = err.read().decode("utf-8", errors="ignore")[:350]
         low = err_body.lower()
         if err.code == 429 and ("10,000" in low or "daily free allocation" in low or "4006" in low or "3036" in low):
             raise CloudflareQuotaExhausted(f"Daily 10,000 free Neurons exhausted: {err_body}") from err
-        raise RuntimeError(f"HTTP {err.code} {err.reason}: {err_body}") from err
+        raise RuntimeError(f"FLUX1-Schnell HTTP {err.code}: {err_body}") from err
 
 
 def _extract_search_query(scene: dict[str, Any], idx: int) -> str:
     raw = f"{scene.get('narration', '')} {scene.get('image_prompt', '')}"
     words = re.findall(r"[A-Za-z]{4,}", raw.lower())
-    picked: list[str] = []
-    for w in words:
-        if w not in STOPWORDS and w not in picked:
-            picked.append(w)
-        if len(picked) >= 4:
-            break
-    if len(picked) >= 2:
-        return " ".join(picked[:3])
-    return FALLBACK_DOC_QUERIES[idx % len(FALLBACK_DOC_QUERIES)]
+    picked = [w for w in dict.fromkeys(words) if w not in STOPWORDS][:4]
+    return " ".join(picked[:3]) if len(picked) >= 2 else FALLBACK_DOC_QUERIES[idx % len(FALLBACK_DOC_QUERIES)]
 
 
 def _fetch_wikimedia_fallback_image(query: str, used_urls: set[str]) -> bytes | None:
-    """Layer 3 Emergency Fallback: Free, zero-key real documentary photo from Wikimedia Commons."""
-    headers = {"User-Agent": "PanchamDocsBot/1.0 (https://github.com/panchamsupanekar/daily-shorts-bot)"}
+    headers = {"User-Agent": "PanchamDocsBot/16.0 (https://github.com/panchamsupanekar/daily-shorts-bot)"}
     params = urllib.parse.urlencode(
-        {
-            "action": "query",
-            "generator": "search",
-            "gsrsearch": f"{query} filetype:bitmap",
-            "gsrnamespace": "6",
-            "gsrlimit": "8",
-            "prop": "imageinfo",
-            "iiprop": "url|mime|size",
-            "iiurlwidth": "1200",
-            "format": "json",
-        }
+        {"action": "query", "generator": "search", "gsrsearch": f"{query} filetype:bitmap", "gsrnamespace": "6", "gsrlimit": "8", "prop": "imageinfo", "iiprop": "url|mime|size", "iiurlwidth": "1200", "format": "json"}
     )
-    api_url = f"https://commons.wikimedia.org/w/api.php?{params}"
     try:
-        req = urllib.request.Request(api_url, headers=headers)
-        with urllib.request.urlopen(req, timeout=20) as resp:
-            data = json.loads(resp.read().decode("utf-8"))
-    except Exception as exc:
-        logger.warning("Wikimedia search failed for '%s': %s", query, exc)
+        with urllib.request.urlopen(urllib.request.Request(f"https://commons.wikimedia.org/w/api.php?{params}", headers=headers), timeout=20) as resp:
+            pages = (json.loads(resp.read().decode("utf-8")).get("query") or {}).get("pages") or {}
+    except Exception:
         return None
-
-    pages = (data.get("query") or {}).get("pages") or {}
     for page in pages.values():
-        infos = page.get("imageinfo") or []
-        if not infos:
-            continue
-        info = infos[0]
-        mime = str(info.get("mime", "")).lower()
-        if mime not in ("image/jpeg", "image/png"):
+        info = (page.get("imageinfo") or [{}])[0]
+        if str(info.get("mime", "")).lower() not in ("image/jpeg", "image/png"):
             continue
         img_url = info.get("thumburl") or info.get("url")
         if not img_url or img_url in used_urls:
             continue
         try:
-            img_req = urllib.request.Request(img_url, headers=headers)
-            with urllib.request.urlopen(img_req, timeout=25) as iresp:
+            with urllib.request.urlopen(urllib.request.Request(img_url, headers=headers), timeout=25) as iresp:
                 raw = iresp.read()
                 if len(raw) >= 12_000:
                     used_urls.add(img_url)
@@ -178,8 +177,8 @@ def generate_scene_artworks(
 
     accounts = _get_cloudflare_accounts()
     active_acc_idx = 0
+    prefer_flux2 = True
     consecutive_429 = 0
-    eff_steps = min(6, max(4, steps))
     used_wiki_urls: set[str] = set()
     enriched: list[dict[str, Any]] = []
 
@@ -193,84 +192,65 @@ def generate_scene_artworks(
         img_bytes: bytes | None = None
         source_label = ""
 
-        # --- LAYER 1 & LAYER 2: Cloudflare Workers AI Accounts (Auto-Switch on 429 / Daily Quota) ---
         while active_acc_idx < len(accounts) and img_bytes is None:
             acc_label, acc_id, acc_tok = accounts[active_acc_idx]
             if idx > 0:
-                time.sleep(1.5)  # Polite pacing prevents per-minute 429 bursts
+                time.sleep(1.5)
 
             switched = False
-            for attempt_idx, wait_s in enumerate((6.0, 14.0, 0.0), start=1):
-                try:
-                    use_steps = eff_steps if attempt_idx == 1 else 4
-                    raw = _call_cloudflare_flux(acc_id, acc_tok, full_prompt, steps=use_steps)
-                    if len(raw) < 8_000:
-                        raise ValueError("Generated image too small")
-                    img_bytes = raw
-                    source_label = f"{acc_label} FLUX ({use_steps}-step)"
-                    consecutive_429 = 0
-                    break
-                except CloudflareQuotaExhausted as qexc:
-                    logger.warning("[%s] %s — switching to next backup layer!", acc_label, qexc)
-                    active_acc_idx += 1
-                    consecutive_429 = 0
-                    switched = True
-                    break
-                except Exception as exc:
-                    if "429" in str(exc):
-                        consecutive_429 += 1
-                        if consecutive_429 >= 3:
-                            logger.warning(
-                                "[%s] Repeated HTTP 429 (%s) — switching to next backup layer!",
-                                acc_label,
-                                exc,
-                            )
-                            active_acc_idx += 1
+            try:
+                if prefer_flux2:
+                    try:
+                        raw = _call_flux2_klein_4b(acc_id, acc_tok, full_prompt)
+                        if len(raw) >= 8_000:
+                            img_bytes = raw
+                            source_label = f"{acc_label} FLUX.2-Klein-4B (Apache 2.0)"
                             consecutive_429 = 0
-                            switched = True
-                            break
-                    if wait_s > 0:
-                        logger.warning(
-                            "[%s] Scene %d/%d attempt %d failed (%s) — retrying in %.0fs...",
-                            acc_label,
-                            idx + 1,
-                            len(scenes),
-                            attempt_idx,
-                            exc,
-                            wait_s,
-                        )
-                        time.sleep(wait_s)
-                    else:
-                        logger.warning("[%s] Scene %d/%d failed: %s", acc_label, idx + 1, len(scenes), exc)
+                    except CloudflareQuotaExhausted:
+                        raise
+                    except Exception as f2_exc:
+                        logger.warning("[%s] FLUX.2-Klein-4B skipped (%s) — falling back to FLUX.1-Schnell.", acc_label, f2_exc)
+                        if "400" in str(f2_exc) or "404" in str(f2_exc) or "7000" in str(f2_exc):
+                            prefer_flux2 = False
+
+                if img_bytes is None:
+                    raw = _call_flux1_schnell(acc_id, acc_tok, full_prompt, steps=min(6, max(4, steps)))
+                    if len(raw) >= 8_000:
+                        img_bytes = raw
+                        source_label = f"{acc_label} FLUX.1-Schnell (Apache 2.0)"
+                        consecutive_429 = 0
+            except CloudflareQuotaExhausted as qexc:
+                logger.warning("[%s] %s — switching to next backup layer!", acc_label, qexc)
+                active_acc_idx += 1
+                consecutive_429 = 0
+                switched = True
+            except Exception as exc:
+                if "429" in str(exc):
+                    consecutive_429 += 1
+                    time.sleep(6.0)
+                    if consecutive_429 >= 3:
+                        active_acc_idx += 1
+                        consecutive_429 = 0
+                        switched = True
+                else:
+                    logger.warning("[%s] Scene %d failed: %s", acc_label, idx + 1, exc)
+
             if not switched:
                 break
 
-        # --- LAYER 3: Always-On ₹0 Wikimedia Commons Documentary Photo Fallback ---
         if img_bytes is None:
             q_primary = _extract_search_query(sc, idx)
-            img_bytes = _fetch_wikimedia_fallback_image(q_primary, used_wiki_urls)
-            if img_bytes is None:
-                img_bytes = _fetch_wikimedia_fallback_image(
-                    FALLBACK_DOC_QUERIES[idx % len(FALLBACK_DOC_QUERIES)],
-                    used_wiki_urls,
-                )
+            img_bytes = _fetch_wikimedia_fallback_image(q_primary, used_wiki_urls) or _fetch_wikimedia_fallback_image(
+                FALLBACK_DOC_QUERIES[idx % len(FALLBACK_DOC_QUERIES)],
+                used_wiki_urls,
+            )
             if img_bytes is not None:
                 source_label = f"Wikimedia Fallback ('{q_primary}')"
 
         if img_bytes:
             dest.write_bytes(img_bytes)
             copy_sc["imageSrc"] = f"art/{fname}"
-            logger.info(
-                "Scene %d/%d ready via %s -> %s (%.1f KB)",
-                idx + 1,
-                len(scenes),
-                source_label,
-                fname,
-                len(img_bytes) / 1024.0,
-            )
-        else:
-            logger.warning("Scene %d/%d could not obtain image from any layer.", idx + 1, len(scenes))
-
+            logger.info("Scene %d/%d ready via %s -> %s (%.1f KB)", idx + 1, len(scenes), source_label, fname, len(img_bytes) / 1024.0)
         enriched.append(copy_sc)
 
     return enriched
