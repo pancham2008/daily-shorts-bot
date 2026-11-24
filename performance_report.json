@@ -1,17 +1,26 @@
 {
-  "updated_at": "2026-11-24T05:04:38.124937+00:00",
-  "total_videos": 1,
-  "measured_videos": 1,
-  "total_views": 1,
-  "total_likes": 0,
+  "updated_at": "2026-11-24T07:08:06.154394+00:00",
+  "total_videos": 2,
+  "measured_videos": 2,
+  "total_views": 20,
+  "total_likes": 1,
   "total_comments": 0,
   "best_video_type": "genius_heists_escapes",
-  "today_video_type": "genius_heists_escapes",
+  "today_video_type": "real_survival_miracles",
   "best_hook_style": "moment_of_crisis",
-  "today_hook_style": "moment_of_crisis",
+  "today_hook_style": "impossible_number",
   "latest_ai_critique": "",
   "next_experiment": "Test ticking-clock opening hook vs moment-of-crisis hook on real_survival_miracles.",
   "top_performing": [
+    {
+      "topic": "genius_heists_escapes",
+      "video_type": "genius_heists_escapes",
+      "views": 19,
+      "likes": 1,
+      "comments": 0,
+      "score": 114.0,
+      "metrics_status": "api_ok"
+    },
     {
       "topic": "retail_pricing_trap",
       "video_type": "retail_pricing_trap",

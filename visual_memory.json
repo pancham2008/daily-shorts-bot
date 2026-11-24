@@ -1,15 +1,15 @@
 {
-  "generation": 2,
+  "generation": 3,
   "master_visual_rules": [
-    "Integrate anamorphic lenses (e.g., 40mm T2.8) to capture characteristic oval bokeh and horizontal lens flares, enhancing cinematic width and depth.",
-    "Employ practical atmospheric elements like low-lying mist and fine ash particles lit by directional backlight to create volumetric depth and tactile air.",
-    "Add hyper‑real micro‑detail passes: capture skin pores with macro lenses, render wet surfaces with sub‑surface scattering, and simulate subtle film grain synced to frame rate."
+    "Mount a 65mm anamorphic T2.0 lens with a custom diffusion filter to exaggerate the oval bokeh and introduce subtle chromatic flares that stretch across the frame, amplifying cinematic breadth.",
+    "Integrate a programmable LED mist rig synchronized to the scene's motion, projecting fine ash particles that catch backlight and create dynamic volumetric ribbons in mid‑air.",
+    "Add a dual‑layer macro rig: a 100mm macro lens for extreme skin‑pore detail combined with a 50mm tilt‑shift lens for selective focus on wet surfaces, using sub‑surface scattering shaders to render realistic sheen and film‑grain sync."
   ],
   "visual_avoid_rules": [
-    "Avoid symmetrical static framing that eliminates depth; always include a foreground element with selective focus.",
-    "Never use generic digital lighting; reject flat key lights without rim or bounce to preserve texture.",
-    "Prohibit any overlay of graphics, text, or UI elements within the frame."
+    "Do not employ centered, dead‑center compositions that flatten depth; always offset the primary subject with a foreground element in shallow focus.",
+    "Reject any use of flat, unmodulated key lighting; ensure every key light is complemented by rim or bounce to preserve surface texture.",
+    "Exclude any post‑production overlays, graphics, or UI elements that intrude on the pure image plane."
   ],
-  "latest_upgrade_note": "Upgraded to anamorphic + volumetric mist pipeline, delivering richer depth cues and tactile micro‑textures for tomorrow's scenes.",
-  "updated_at": "2026-11-24T05:11:24.728847+00:00"
+  "latest_upgrade_note": "Combined ultra‑wide anamorphic optics with programmable volumetric mist and dual macro rigs for hyper‑real texture and depth.",
+  "updated_at": "2026-11-24T07:15:33.782025+00:00"
 }
