@@ -52,33 +52,38 @@ def _call_groq(api_key: str, prompt: str) -> dict[str, Any]:
     models = [
         "openai/gpt-oss-120b",
         "openai/gpt-oss-20b",
-        "llama-3.1-8b-instant",
         "qwen/qwen3.8-27b",
     ]
     last_err = None
     for model in models:
         def _do_req() -> dict[str, Any]:
-            payload = json.dumps(
-                {
-                    "model": model,
-                    "messages": [
-                        {
-                            "role": "system",
-                            "content": "You are an elite Netflix-style mini-documentary writer for YouTube Shorts. Return ONLY one strictly valid JSON object with no markdown.",
-                        },
-                        {"role": "user", "content": prompt},
-                    ],
-                    "temperature": 0.85,
-                    "max_tokens": 2600,
-                }
-            ).encode("utf-8")
+            body_obj: dict[str, Any] = {
+                "model": model,
+                "messages": [
+                    {
+                        "role": "system",
+                        "content": (
+                            "You are an elite Netflix-style mini-documentary writer for YouTube Shorts. "
+                            "Write vivid, fact-rich true stories packed with exact years, real places, real numbers, "
+                            "and escalating suspense. Return ONLY one strictly valid JSON object with no markdown."
+                        ),
+                    },
+                    {"role": "user", "content": prompt},
+                ],
+                "temperature": 0.8,
+                "max_tokens": 6000,
+            }
+            if "gpt-oss" in model:
+                body_obj["reasoning_effort"] = "low"
+
+            payload = json.dumps(body_obj).encode("utf-8")
             req = urllib.request.Request(
                 "https://api.groq.com/openai/v1/chat/completions",
                 data=payload,
                 headers={
                     "Authorization": f"Bearer {api_key}",
                     "Content-Type": "application/json",
-                    "User-Agent": "daily-shorts-bot/12.0",
+                    "User-Agent": "daily-shorts-bot/14.1",
                 },
                 method="POST",
             )
@@ -129,29 +134,39 @@ def generate_short_script(
     language = config.get("language", "English")
     avoid_block = "\n".join(f"- {t}" for t in used_topics[-80:]) if used_topics else "None yet."
 
-    prompt = f"""Write ONE jaw-dropping, cinematic 60-90 second USA/Global YouTube Short mini-documentary script!
+    rejection_banner = ""
+    if "REJECTED" in (analytics_feedback or "").upper():
+        rejection_banner = (
+            "CRITICAL MANAGER REJECTION FROM PREVIOUS ATTEMPT (MUST FIX EVERY ISSUE BELOW — "
+            "PICK A SHARPER, HYPER-SPECIFIC REAL-WORLD CASE WITH EXACT DATES, NAMES & NUMBERS):\n"
+            f"{analytics_feedback}\n\n"
+        )
+        feedback_section = ""
+    else:
+        feedback_section = analytics_feedback
+
+    prompt = f"""{rejection_banner}Write ONE jaw-dropping, cinematic 60-90 second USA/Global YouTube Short mini-documentary script!
 
 Channel Niche & 5 Dominating Pillars:
 {niche_desc}
 
 Language: {language}
 
-{analytics_feedback}
+{feedback_section}
 
 Previously covered topics (NEVER repeat):
 {avoid_block}
 
-MANDATORY CINEMA STORYTELLING RULES:
-1. INSTANT 2-SECOND VISCERAL HOOK: Drop the viewer straight into the most shocking moment (e.g., "At 17,000 feet, the cockpit window blew out, and the captain was sucked halfway into the sky."). NEVER say "Hey guys", "Welcome back", or "In this video".
-2. REAL DOCUMENTED CASES ONLY: Tell a genuine, real-world historical heist, survival miracle, unsolved mystery, FBI psychology technique, or real engineering disaster (NEVER invent fake sci-fi robots or fictional crimes!). Use plain, easy-to-pronounce American English (avoid tricky foreign diacritics).
-3. ESCALATING TENSION & PAYOFF: Build mystery and stakes every 2 sentences, reveal the mind-blowing twist or mechanism, and deliver a memorable final insight.
-4. PUNCHY ENDING + CTA: End with a sharp YES/NO or choice comment question + Subscribe CTA (e.g., "Could you have kept your nerve in that moment? Comment YES or NO and subscribe for more untold true stories!").
-5. STRICT LENGTH: 160 to 200 spoken words ONLY (12 to 15 crisp, visual sentences — ~65 to 85 seconds). NEVER use em-dashes (—) or en-dashes (–); use commas or periods. Pure spoken narration only — no brackets, no emojis, no markdown.
+MANDATORY CINEMA STORYTELLING RULES (REQUIRED TO PASS 8.8/10 EXECUTIVE AUDIT):
+1. INSTANT 2-SECOND VISCERAL HOOK: Drop the viewer straight into the exact second everything goes wrong with a concrete number, clock time, or personal life-or-death stake (e.g., "At 3:07 AM on March 18, 1990, two fake Boston police officers talked their way past a rookie guard and walked out with 500 million dollars in art."). NEVER say "Hey guys", "Welcome back", "Imagine", or "In this video".
+2. HYPER-SPECIFIC REAL DOCUMENTED FACTS (ZERO VAGUENESS): Tell ONE genuine, real-world historical heist, survival miracle, unsolved mystery, FBI psychology case, or real engineering disaster. You MUST weave in at least 4 specific factual anchors: exact year or date, exact city or facility, real person or team name, and exact numbers or physical mechanism (how the lock, sensor, bolt, tunnel, or trick actually worked). NEVER write a generic summary outline!
+3. NON-STOP ESCALATING TENSION & TWIST: Raise the stakes every 2 sentences. Show the exact obstacle that almost ruined everything, then reveal the genius workaround, hidden flaw, or shocking twist at the climax.
+4. NATURAL SPOKEN ENDING + CTA: End with one crisp, natural question + subscribe CTA written in normal lowercase speech (e.g., "Would you have spotted the flaw before it was too late? Comment yes or no and subscribe for more untold true stories."). Do NOT write ALL-CAPS "YES" or "NO".
+5. STRICT LENGTH & CLEAN TTS FLOW: 165 to 198 spoken words ONLY (12 to 15 crisp, visual sentences, roughly 65 to 82 seconds). NEVER use em-dashes (—), en-dashes (–), semicolons, or ellipses (...). Pure spoken narration only — no brackets, no emojis, no markdown.
 6. "description": 2 gripping sentences + comment question + 12 to 15 hashtags.
 7. "tags": list of 12 to 15 high-search YouTube keyword tags (no # symbol).
-
-6b. "location_stamp": short 2-4 word documentary location/year stamp for the top corner (e.g. "BOSTON • 1990" or "PACIFIC OCEAN • 2012").
-6c. "hook_headline": MUST match THIS exact documentary story (max 7 words, e.g. "THE $500M MUSEUM HEIST" — NEVER mention wallets or finance unless the story is about finance!).
+8. "location_stamp": short 2-4 word documentary location/year stamp for the top corner (e.g. "BOSTON • 1990" or "ANDES MOUNTAINS • 1972").
+9. "hook_headline": MUST match THIS exact documentary story (max 7 words, e.g. "THE $500M MUSEUM HEIST" — NEVER mention wallets or finance unless the story is about finance).
 
 Return ONLY valid JSON with keys:
 "topic", "title", "hook_headline", "location_stamp", "script", "description", "tags"
@@ -167,7 +182,7 @@ Return ONLY valid JSON with keys:
         response = client.models.generate_content(
             model=config.get("gemini_model", "gemini-2.5-flash"),
             contents=prompt,
-            config=types.GenerateContentConfig(response_mime_type="application/json", temperature=0.85),
+            config=types.GenerateContentConfig(response_mime_type="application/json", temperature=0.8),
         )
         data = _parse_json_lenient(response.text or "")
 
@@ -179,7 +194,11 @@ Return ONLY valid JSON with keys:
     data["sources"] = ["Documented historical / engineering / psychology case study"]
     data["location_stamp"] = str(data.get("location_stamp", "")).strip()[:28]
 
-    logger.info("Handing documentary script '%s' (%d words) to Continuity-Locked Scene Director...", data["topic"], len(data["script"].split()))
+    logger.info(
+        "Handing documentary script '%s' (%d words) to Continuity-Locked Scene Director...",
+        data["topic"],
+        len(data["script"].split()),
+    )
     data["scenes"] = direct_scenes_for_script(data["script"], str(data["topic"]))
 
     desc = str(data["description"]).strip()
