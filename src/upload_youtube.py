@@ -1,10 +1,11 @@
-"""Hardened YouTube Data API v3 Uploader: validate MP4 -> upload UNLISTED -> instant Telegram preview alert -> wait 12m -> verify processing -> publish PUBLIC."""
+"""Hardened YouTube Data API v3 Uploader + Smart Auto-Timing Agent (Auto-Shifts Publish Time on Low Views)."""
 
 from __future__ import annotations
 
 import os
+import random
 import time
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
@@ -13,6 +14,10 @@ from src.render_video import validate_rendered_video
 from src.utils import get_logger, retry_with_backoff
 
 logger = get_logger("youtube_upload")
+
+IST = timezone(timedelta(hours=5, minutes=30))
+MORNING_SLOTS_IST = [(6, 0), (7, 30), (9, 0)]
+EVENING_SLOTS_IST = [(18, 0), (20, 0), (22, 0)]
 
 
 def get_authenticated_service():
@@ -29,7 +34,6 @@ def get_authenticated_service():
             "Missing YouTube OAuth secrets: YOUTUBE_CLIENT_ID, YOUTUBE_CLIENT_SECRET, YOUTUBE_REFRESH_TOKEN."
         )
 
-    # Leave scopes unset so youtube.force-ssl refresh tokens work for upload, status update, analytics & comments.
     creds = Credentials(
         token=None,
         refresh_token=refresh_token,
@@ -41,23 +45,107 @@ def get_authenticated_service():
     return build("youtube", "v3", credentials=creds)
 
 
-def compute_next_ist_publish_at(target_ist_hour: int = 6, target_ist_minute: int = 0) -> str | None:
-    """If current time is between 2:00 AM and 5:45 AM IST, return today's target IST time in UTC ISO-8601 for native YouTube scheduling."""
-    from datetime import timedelta
+def _slot_label(h: int, m: int) -> str:
+    return f"{h:02d}:{m:02d}"
 
-    now_utc = datetime.now(timezone.utc)
-    ist_offset = timedelta(hours=5, minutes=30)
-    now_ist = now_utc + ist_offset
+
+def choose_smart_publish_at_ist(
+    history: list[dict[str, Any]] | None = None,
+    now_utc: datetime | None = None,
+) -> tuple[str | None, str]:
+    """Smart Auto-Timing Agent:
+    Detects low views on current posting time and automatically shifts YouTube native `publishAt`
+    to the highest-performing or next untested IST slot (Morning: 6:00/7:30/9:00 AM | Evening: 6:00/8:00/10:00 PM).
+    Returns (publish_at_utc_iso_or_None, reason_text).
+    """
+    now = (now_utc or datetime.now(timezone.utc)).astimezone(IST)
+
+    # Only auto-schedule during the Morning (04:00-09:00 IST) or Evening (16:00-22:00 IST) autopilot windows
+    if 4 <= now.hour < 9:
+        candidates = MORNING_SLOTS_IST
+    elif 16 <= now.hour < 22:
+        candidates = EVENING_SLOTS_IST
+    else:
+        return None, "manual_window_unlisted_12m"
+
+    # Keep only slots at least 15 minutes in the future
+    valid_slots: list[tuple[int, int, datetime]] = []
+    for h, m in candidates:
+        target = now.replace(hour=h, minute=m, second=0, microsecond=0)
+        diff_mins = (target - now).total_seconds() / 60.0
+        if 15.0 <= diff_mins <= 300.0:
+            valid_slots.append((h, m, target))
+
+    if not valid_slots:
+        return None, "no_future_slot_unlisted_12m"
+
+    # Measure past average views per slot from video_history.json
+    slot_views: dict[str, list[int]] = {_slot_label(h, m): [] for h, m, _ in valid_slots}
+    all_live_views: list[int] = []
+    for item in (history or []):
+        v = item.get("views")
+        if v is None:
+            continue
+        views_int = int(v)
+        all_live_views.append(views_int)
+        # Match by recorded publish_slot_ist OR uploaded_at IST hour
+        rec_slot = str(item.get("publish_slot_ist", "")).strip()
+        if rec_slot in slot_views:
+            slot_views[rec_slot].append(views_int)
+            continue
+        ts = str(item.get("uploaded_at", ""))
+        if ts:
+            try:
+                dt_ist = datetime.fromisoformat(ts.replace("Z", "+00:00")).astimezone(IST)
+                nearest = min(valid_slots, key=lambda s: abs((s[0] * 60 + s[1]) - (dt_ist.hour * 60 + dt_ist.minute)))
+                if abs((nearest[0] * 60 + nearest[1]) - (dt_ist.hour * 60 + dt_ist.minute)) <= 45:
+                    slot_views[_slot_label(nearest[0], nearest[1])].append(views_int)
+            except Exception:
+                pass
+
+    channel_avg = (sum(all_live_views) / len(all_live_views)) if all_live_views else 0.0
+    default_slot = valid_slots[0]
+    default_lbl = _slot_label(default_slot[0], default_slot[1])
+    def_stats = slot_views[default_lbl]
+
+    chosen = default_slot
+    reason = f"Default prime slot {default_lbl} IST (collecting baseline views)"
+
+    # If default slot has >= 3 videos and underperforms (< 500 views or below channel avg), auto-shift!
+    if len(def_stats) >= 3:
+        def_avg = sum(def_stats) / len(def_stats)
+        untested = [s for s in valid_slots if len(slot_views[_slot_label(s[0], s[1])]) < 3]
+        if (def_avg < 500 or def_avg < channel_avg) and untested:
+            chosen = untested[0]
+            reason = f"Auto-shifted from {default_lbl} ({def_avg:.0f} avg views) -> testing {_slot_label(chosen[0], chosen[1])} IST"
+        else:
+            # All slots tested or strong performance: 80% exploit best slot, 20% explore
+            scored = [
+                (sum(slot_views[_slot_label(s[0], s[1])]) / max(1, len(slot_views[_slot_label(s[0], s[1])])), s)
+                for s in valid_slots
+            ]
+            scored.sort(key=lambda x: x[0], reverse=True)
+            if len(scored) > 1 and random.random() < 0.20:
+                chosen = scored[1][1]
+                reason = f"20% timing experiment -> {_slot_label(chosen[0], chosen[1])} IST"
+            else:
+                chosen = scored[0][1]
+                reason = f"Winning peak slot {_slot_label(chosen[0], chosen[1])} IST ({scored[0][0]:.0f} avg views)"
+
+    target_utc = chosen[2].astimezone(timezone.utc)
+    return target_utc.strftime("%Y-%m-%dT%H:%M:%SZ"), reason
+
+
+def compute_next_ist_publish_at(target_ist_hour: int = 6, target_ist_minute: int = 0) -> str | None:
+    now_ist = datetime.now(timezone.utc).astimezone(IST)
     target_ist = now_ist.replace(hour=target_ist_hour, minute=target_ist_minute, second=0, microsecond=0)
     diff_mins = (target_ist - now_ist).total_seconds() / 60.0
     if 15.0 <= diff_mins <= 240.0:
-        target_utc = target_ist - ist_offset
-        return target_utc.strftime("%Y-%m-%dT%H:%M:%SZ")
+        return target_ist.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     return None
 
 
 def check_duplicate_upload(history: list[dict[str, Any]], topic: str, title: str) -> bool:
-    """Return True if an identical topic or title was already uploaded today (UTC)."""
     today_prefix = datetime.now(timezone.utc).strftime("%Y-%m-%d")
     t_low = topic.strip().lower()
     ti_low = title.strip().lower()
@@ -69,7 +157,6 @@ def check_duplicate_upload(history: list[dict[str, Any]], topic: str, title: str
 
 
 def verify_video_processing(youtube: Any, video_id: str) -> tuple[bool, str]:
-    """Inspect YouTube uploadStatus & processingDetails before flipping from Unlisted to Public."""
     try:
         resp = youtube.videos().list(part="status,processingDetails", id=video_id).execute()
         items = resp.get("items", [])
@@ -79,14 +166,13 @@ def verify_video_processing(youtube: Any, video_id: str) -> tuple[bool, str]:
         proc = items[0].get("processingDetails", {})
         upload_status = str(st.get("uploadStatus", "unknown")).lower()
         proc_status = str(proc.get("processingStatus", "unknown")).lower()
-
         if upload_status in ("failed", "rejected", "deleted"):
             return False, f"upload_status={upload_status}"
         if proc_status in ("failed", "terminated"):
             return False, f"processing_status={proc_status}"
         return True, f"upload={upload_status}, processing={proc_status}"
     except Exception as exc:
-        logger.warning("Processing status check returned warning (%s); proceeding cautiously.", exc)
+        logger.warning("Processing status check warning (%s); proceeding cautiously.", exc)
         return True, "check_unavailable"
 
 
@@ -105,16 +191,20 @@ def upload_short(
 ) -> dict[str, Any]:
     from googleapiclient.http import MediaFileUpload
 
-    # 1. Pre-upload video integrity verification
     validate_rendered_video(video_path)
 
-    # 2. Duplicate upload protection
     if history and check_duplicate_upload(history, topic, title):
         raise RuntimeError(f"Duplicate upload prevented: '{title}' was already uploaded today.")
 
     youtube = get_authenticated_service()
     target_privacy = str(privacy_status or "public").strip().lower()
-    publish_at_iso = compute_next_ist_publish_at(schedule_ist_hour, 0) if (target_privacy == "public" and schedule_ist_hour is not None) else None
+
+    # Smart Auto-Timing Agent picks optimal IST publishAt during Morning/Evening windows!
+    publish_at_iso: str | None = None
+    timing_reason = "manual_run"
+    if target_privacy == "public" and schedule_ist_hour is not None:
+        publish_at_iso, timing_reason = choose_smart_publish_at_ist(history=history)
+
     use_delayed_publish = target_privacy == "public" and not publish_at_iso and unlisted_wait_minutes > 0
     initial_privacy = "private" if publish_at_iso else ("unlisted" if use_delayed_publish else target_privacy)
 
@@ -146,41 +236,40 @@ def upload_short(
         raise RuntimeError("YouTube upload returned no video ID.")
     short_url = f"https://www.youtube.com/shorts/{video_id}"
     final_privacy = initial_privacy
-    processing_note = f"scheduled_public_at_{publish_at_iso}" if publish_at_iso else "direct_upload"
+    processing_note = f"smart_scheduled ({timing_reason})" if publish_at_iso else "direct_upload"
+
     if publish_at_iso:
-        logger.info("Uploaded early & SCHEDULED for %d:00 AM IST (%s): %s", schedule_ist_hour or 6, publish_at_iso, short_url)
+        logger.info("Smart Auto-Timing scheduled (%s): %s", timing_reason, short_url)
+        _post_telegram(
+            f"Smart-Timed Short Uploaded!\n\n"
+            f"Title: {title}\n"
+            f"Timing Agent: {timing_reason}\n"
+            f"Link: {short_url}"
+        )
 
     if use_delayed_publish:
         logger.info("Uploaded as UNLISTED first: %s", short_url)
-        # Send instant Telegram notification as soon as the Short enters UNLISTED
         _post_telegram(
             f"UNLISTED Preview Ready!\n\n"
             f"Title: {title}\n"
             f"Status: UNLISTED (Auto-publishing to PUBLIC in {unlisted_wait_minutes} min after HD check)\n"
             f"Preview Link: {short_url}"
         )
-        logger.info("Holding in UNLISTED for %d minutes for HD processing & platform checks...", unlisted_wait_minutes)
         total_secs = int(unlisted_wait_minutes * 60)
         elapsed = 0
-        step = 120
         while elapsed < total_secs:
-            nap = min(step, total_secs - elapsed)
+            nap = min(120, total_secs - elapsed)
             time.sleep(nap)
             elapsed += nap
-            rem_min = max(0, (total_secs - elapsed) // 60)
-            if elapsed < total_secs:
-                logger.info("Still UNLISTED — %d min remaining before processing check & publish...", rem_min)
 
         youtube_pub = get_authenticated_service()
         is_ready, processing_note = verify_video_processing(youtube_pub, video_id)
         extra_polls = 0
         while is_ready and "processing=processing" in processing_note and extra_polls < 3:
-            logger.info("YouTube still processing HD (%s); waiting 60s more before Public...", processing_note)
             time.sleep(60)
             extra_polls += 1
             is_ready, processing_note = verify_video_processing(youtube_pub, video_id)
         if not is_ready:
-            logger.error("Video failed YouTube processing check (%s) — keeping UNLISTED for safety!", processing_note)
             return {
                 "video_id": video_id,
                 "url": short_url,
@@ -193,13 +282,7 @@ def upload_short(
         def _flip_public() -> None:
             youtube_pub.videos().update(
                 part="status",
-                body={
-                    "id": video_id,
-                    "status": {
-                        "privacyStatus": "public",
-                        "selfDeclaredMadeForKids": bool(made_for_kids),
-                    },
-                },
+                body={"id": video_id, "status": {"privacyStatus": "public", "selfDeclaredMadeForKids": bool(made_for_kids)}},
             ).execute()
 
         retry_with_backoff(_flip_public, retries=2, base_delay=3.0, label="YouTube videos.update(public)")
