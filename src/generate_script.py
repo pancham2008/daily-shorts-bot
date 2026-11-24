@@ -83,7 +83,7 @@ def _call_groq(api_key: str, prompt: str) -> dict[str, Any]:
                 headers={
                     "Authorization": f"Bearer {api_key}",
                     "Content-Type": "application/json",
-                    "User-Agent": "daily-shorts-bot/14.1",
+                    "User-Agent": "daily-shorts-bot/15.0",
                 },
                 method="POST",
             )
@@ -145,6 +145,8 @@ def generate_short_script(
     else:
         feedback_section = analytics_feedback
 
+    trend_block = f"\n{trending_context}\n" if trending_context.strip() else ""
+
     prompt = f"""{rejection_banner}Write ONE jaw-dropping, cinematic 60-90 second USA/Global YouTube Short mini-documentary script!
 
 Channel Niche & 5 Dominating Pillars:
@@ -153,7 +155,7 @@ Channel Niche & 5 Dominating Pillars:
 Language: {language}
 
 {feedback_section}
-
+{trend_block}
 Previously covered topics (NEVER repeat):
 {avoid_block}
 
