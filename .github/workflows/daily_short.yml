@@ -1,9 +1,11 @@
-name: Daily Zero-Cost Cinema Master Short (v12)
+name: Daily Zero-Cost PanchamDocs Cinema Short (Auto-Healing)
 
 on:
   schedule:
-    # Starts early every day at 22:30 UTC (4:00 AM IST) -> strict 8.8/10 managers -> schedules Public for 6:00 AM IST
-    - cron: "30 22 * * *"
+    # Primary Run: 00:15 UTC = 5:45 AM IST (15 min AFTER Cloudflare resets 10,000 free Neurons!) -> publishes ~6:00 AM IST
+    - cron: "15 0 * * *"
+    # Self-Healing Backup Run: 01:00 UTC = 6:30 AM IST (skips in 5s if today's video already uploaded!)
+    - cron: "0 1 * * *"
   workflow_dispatch:
     inputs:
       dry_run:
@@ -35,7 +37,46 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      - name: Self-Healing Guard (Skip backup cron if today's Short already uploaded)
+        id: guard
+        run: |
+          if [ "${{ github.event_name }}" != "schedule" ]; then
+            echo "skip=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          python3 - << 'EOF'
+          import json, os
+          from datetime import datetime, timedelta, timezone
+          from pathlib import Path
+
+          ist = timezone(timedelta(hours=5, minutes=30))
+          today_ist = datetime.now(ist).strftime("%Y-%m-%d")
+          hist_path = Path("video_history.json")
+          already_done = False
+          if hist_path.exists():
+              try:
+                  items = json.loads(hist_path.read_text(encoding="utf-8"))
+                  for item in items:
+                      ts = str(item.get("uploaded_at", ""))
+                      if not ts:
+                          continue
+                      try:
+                          dt = datetime.fromisoformat(ts.replace("Z", "+00:00")).astimezone(ist)
+                          if dt.strftime("%Y-%m-%d") == today_ist:
+                              already_done = True
+                              break
+                      except Exception:
+                          pass
+              except Exception:
+                  pass
+          out_file = os.environ["GITHUB_OUTPUT"]
+          with open(out_file, "a", encoding="utf-8") as f:
+              f.write(f"skip={'true' if already_done else 'false'}\n")
+          print(f"Today (IST): {today_ist} | Already uploaded: {already_done}")
+          EOF
+
       - name: Set up Python 3.11 (with pip cache)
+        if: steps.guard.outputs.skip != 'true'
         uses: actions/setup-python@v5
         with:
           python-version: "3.11"
@@ -43,6 +84,7 @@ jobs:
           cache-dependency-path: "requirements.txt"
 
       - name: Set up Node.js 20 (with npm cache)
+        if: steps.guard.outputs.skip != 'true'
         uses: actions/setup-node@v4
         with:
           node-version: "20"
@@ -50,29 +92,38 @@ jobs:
           cache-dependency-path: "remotion/package.json"
 
       - name: Install FFmpeg & fonts
+        if: steps.guard.outputs.skip != 'true'
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y -qq ffmpeg fonts-dejavu-core
 
       - name: Install Python dependencies
+        if: steps.guard.outputs.skip != 'true'
         run: |
           python -m pip install --upgrade pip -q
           pip install -r requirements.txt -q
 
       - name: Install Remotion dependencies
+        if: steps.guard.outputs.skip != 'true'
         run: |
           cd remotion
           npm install --no-audit --no-fund
 
       - name: Run Automated Unit Tests
+        if: steps.guard.outputs.skip != 'true'
         run: |
           python -m unittest discover -s tests -v
 
-      - name: Run PanchamDocs V12 Cinema Master + 10-Manager Board
+      - name: Run PanchamDocs Cinema Factory + Unlisted(12m)->Public
+        if: steps.guard.outputs.skip != 'true'
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.PIXABAY_API_KEY }}
+          CLOUDFLARE_ACCOUNT_ID_2: ${{ secrets.CLOUDFLARE_ACCOUNT_ID_2 }}
+          CLOUDFLARE_API_TOKEN_2: ${{ secrets.CLOUDFLARE_API_TOKEN_2 }}
+          PEXELS_API_KEY: ${{ secrets.PEXELS_API_KEY }}
+          PIXABAY_API_KEY: ${{ secrets.PIXABAY_API_KEY }}
           YOUTUBE_CLIENT_ID: ${{ secrets.YOUTUBE_CLIENT_ID }}
           YOUTUBE_CLIENT_SECRET: ${{ secrets.YOUTUBE_CLIENT_SECRET }}
           YOUTUBE_REFRESH_TOKEN: ${{ secrets.YOUTUBE_REFRESH_TOKEN }}
@@ -87,7 +138,7 @@ jobs:
           fi
 
       - name: Upload preview & storyboard artifacts (on dry-run or failure)
-        if: always() && (github.event.inputs.dry_run == 'true' || failure())
+        if: steps.guard.outputs.skip != 'true' && always() && (github.event.inputs.dry_run == 'true' || failure())
         uses: actions/upload-artifact@v4
         with:
           name: short-debug-artifacts
@@ -99,10 +150,10 @@ jobs:
           if-no-files-found: ignore
 
       - name: Save evolved AI strategy, comments & analytics memory
-        if: success() && github.event.inputs.dry_run != 'true'
+        if: steps.guard.outputs.skip != 'true' && success() && github.event.inputs.dry_run != 'true'
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add used_topics.json video_history.json performance_report.json strategy_memory.json replied_comments.json visual_memory.json
-          git diff --staged --quiet || git commit -m "chore: daily v12 cinema short & evolved AI strategy"
+          git diff --staged --quiet || git commit -m "chore: daily cinema short, moderated replies & evolved AI strategy"
           git push
