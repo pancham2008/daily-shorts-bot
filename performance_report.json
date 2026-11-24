@@ -1,15 +1,25 @@
 {
-  "updated_at": "2026-11-23T07:03:25.114544+00:00",
-  "total_videos": 0,
-  "measured_videos": 0,
-  "total_views": 0,
+  "updated_at": "2026-11-24T05:04:38.124937+00:00",
+  "total_videos": 1,
+  "measured_videos": 1,
+  "total_views": 1,
   "total_likes": 0,
   "total_comments": 0,
-  "best_video_type": "retail_pricing_trap",
-  "today_video_type": "retail_pricing_trap",
-  "best_hook_style": "shock_revelation",
-  "today_hook_style": "shock_revelation",
+  "best_video_type": "genius_heists_escapes",
+  "today_video_type": "genius_heists_escapes",
+  "best_hook_style": "moment_of_crisis",
+  "today_hook_style": "moment_of_crisis",
   "latest_ai_critique": "",
-  "next_experiment": "Test contrasting price-shock hook vs brand-expose hook on tech_app_dark_pattern.",
-  "top_performing": []
+  "next_experiment": "Test ticking-clock opening hook vs moment-of-crisis hook on real_survival_miracles.",
+  "top_performing": [
+    {
+      "topic": "retail_pricing_trap",
+      "video_type": "retail_pricing_trap",
+      "views": 1,
+      "likes": 0,
+      "comments": 0,
+      "score": 1.0,
+      "metrics_status": "api_ok"
+    }
+  ]
 }
