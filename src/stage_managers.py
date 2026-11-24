@@ -1,4 +1,4 @@
-"""Ruthless Strict Multi-Stage Managers + 10-Specialist Master Audit Board (Zero-Mercy Min Bar: 8.8/10)."""
+"""Feedback-Driven Multi-Stage Managers + Auto-Improve Loops + Best-Effort Fallback."""
 
 from __future__ import annotations
 
@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import Any
 
 from src.render_video import validate_rendered_video
+from src.scene_director import direct_scenes_for_script
 from src.utils import get_logger
 
 logger = get_logger("stage_managers")
@@ -29,48 +30,59 @@ TEN_SPECIALIST_CRITICS = [
 ]
 
 
-def _groq_json(prompt: str, max_tokens: int = 900, tag: str = "board") -> dict[str, Any] | None:
+def _groq_json(
+    prompt: str,
+    max_tokens: int = 2400,
+    tag: str = "board",
+    system_prompt: str | None = None,
+    temperature: float = 0.25,
+) -> dict[str, Any] | None:
     api_key = os.environ.get("GEMINI_API_KEY", "").strip()
     if not api_key.startswith("gsk_"):
         return None
-    for model in ("openai/gpt-oss-120b", "openai/gpt-oss-20b"):
-        payload = json.dumps(
-            {
-                "model": model,
-                "messages": [
-                    {"role": "system", "content": "You are a ruthless, zero-mercy Hollywood Executive Producer. Never hand out inflated scores. Return ONLY valid JSON."},
-                    {"role": "user", "content": prompt},
-                ],
-                "temperature": 0.2,
-                "max_tokens": max(2000, max_tokens),
-                "reasoning_effort": "low",
-            }
-        ).encode("utf-8")
+    sys_msg = system_prompt or (
+        "You are a senior Netflix documentary Executive Producer. "
+        "Grade fairly and strictly against the rubric provided. Return ONLY valid JSON."
+    )
+    for model in ("openai/gpt-oss-120b", "openai/gpt-oss-20b", "qwen/qwen3.8-27b"):
+        body_obj: dict[str, Any] = {
+            "model": model,
+            "messages": [
+                {"role": "system", "content": sys_msg},
+                {"role": "user", "content": prompt},
+            ],
+            "temperature": temperature,
+            "max_tokens": max(2400, max_tokens),
+        }
+        if "gpt-oss" in model:
+            body_obj["reasoning_effort"] = "low"
+
+        payload = json.dumps(body_obj).encode("utf-8")
         req = urllib.request.Request(
             "https://api.groq.com/openai/v1/chat/completions",
             data=payload,
             headers={
                 "Authorization": f"Bearer {api_key}",
                 "Content-Type": "application/json",
-                "User-Agent": "daily-shorts-bot/12.0",
+                "User-Agent": "daily-shorts-bot/14.2",
             },
             method="POST",
         )
         try:
-            with urllib.request.urlopen(req, timeout=45) as resp:
-                raw = json.loads(resp.read().decode("utf-8"))["choices"][0]["message"]["content"]
+            with urllib.request.urlopen(req, timeout=50) as resp:
+                raw = json.loads(resp.read().decode("utf-8"))["choices"][0]["message"].get("content") or ""
                 s, e = raw.find("{"), raw.rfind("}")
+                if s == -1 or e <= s:
+                    raise ValueError("No JSON object in LLM response")
                 return json.loads(re.sub(r",\s*([}\]])", r"\1", raw[s : e + 1]), strict=False)
         except Exception as exc:
             logger.warning("[%s] model %s skipped: %s", tag, model, exc)
     return None
 
 
-def review_script_stage(meta: dict[str, Any], min_score: float = 8.8) -> dict[str, Any]:
-    script = str(meta.get("script", "")).strip()
+def _check_script_hard_rules(script: str) -> list[str]:
     words = script.split()
     fixes: list[str] = []
-
     if len(words) < 140 or len(words) > 220:
         fixes.append(f"Word count ({len(words)}) MUST be 160-200 words for a tight 60-90s documentary Short.")
     if "—" in script or "–" in script:
@@ -79,34 +91,201 @@ def review_script_stage(meta: dict[str, Any], min_score: float = 8.8) -> dict[st
         fixes.append("Weak generic opening! Start right inside the dramatic action in the first 2 seconds.")
     if not any(k in script.lower() for k in ("comment", "subscribe")):
         fixes.append("Missing spoken comment question + Subscribe CTA at the end.")
+    return fixes
 
-    if fixes:
-        return {"approved": False, "score": 3.5, "summary": "STRICT Script Manager REJECTED on hard rules.", "fixes": fixes}
 
-    prompt = f"""STAGE MANAGER 1 (ZERO-MERCY SCRIPT CRITIC).
-Score this 60-90s documentary Short strictly from 1.0 to 10.0. Approve ONLY if score >= {min_score}.
-Reject immediately if the hook is slow, if facts feel vague/generic, or if tension drops in the middle.
+def _score_script_once(title: str, script: str, min_score: float) -> dict[str, Any] | None:
+    words = script.split()
+    prompt = f"""STAGE MANAGER 1 (CALIBRATED DOCUMENTARY SCRIPT CRITIC).
+Grade this 60-90s YouTube Short documentary script from 1.0 to 10.0 using this exact rubric:
+- 9.0 to 9.6: Instant 2-second visceral hook + specific real-world details (dates/years, real locations, exact numbers or mechanism) + rising tension & twist + punchy ending CTA.
+- 8.5 to 8.9: Strong hook, concrete facts, solid pacing, only minor polish possible.
+- 7.5 to 8.4: Good concept, but hook is slightly slow, facts are somewhat vague, or middle tension dips.
+- Below 7.5: Generic outline, vague facts, or flat pacing.
 
-TITLE: {meta.get('title', '')}
+Approve ONLY if score >= {min_score}. Be honest and calibrated: reward fact-rich, gripping scripts fairly, and give concrete actionable fixes when below {min_score}.
+
+TITLE: {title}
 SCRIPT ({len(words)} words):
 {script}
 
-Return ONLY JSON: {{"approved": true/false, "score": 1.0-10.0, "summary": "...", "fixes": ["exact fix 1"]}}"""
+Return ONLY JSON: {{"approved": true/false, "score": 1.0-10.0, "summary": "...", "fixes": ["exact actionable command 1", "exact actionable command 2"]}}"""
+    return _groq_json(prompt, max_tokens=2000, tag="ScriptManager")
 
-    parsed = _groq_json(prompt, max_tokens=500, tag="ScriptManager")
+
+def _improve_script_with_manager_commands(
+    meta: dict[str, Any],
+    critic_summary: str,
+    critic_fixes: list[str],
+) -> dict[str, Any] | None:
+    prompt = f"""You are the Script Creator receiving direct improvement commands from your Script Manager.
+DO NOT start a random unrelated topic — take this EXACT script and FIX EVERY FLAW the manager identified so the improved version scores 9.2+/10.
+
+CURRENT TITLE: {meta.get('title', '')}
+CURRENT TOPIC: {meta.get('topic', '')}
+CURRENT SCRIPT:
+{meta.get('script', '')}
+
+MANAGER'S EXACT CRITIQUE & IMPROVEMENT COMMANDS:
+Summary: {critic_summary}
+Fix Commands: {json.dumps(critic_fixes)}
+
+MANDATORY UPGRADE RULES:
+1. Execute EVERY SINGLE fix command from the manager.
+2. Strengthen the opening 2-second hook with an exact clock time, date, number, or life-or-death stake.
+3. Replace vague statements with hyper-specific real documentary facts: exact year/date, real city/building, real names/roles, and exact physical mechanism.
+4. Keep escalating tension every 2 sentences with a real obstacle and a jaw-dropping twist.
+5. Keep length STRICTLY between 165 and 198 spoken words. NO em-dashes (—), NO en-dashes (–), NO semicolons, NO brackets.
+6. End with a natural spoken comment question + subscribe CTA (lowercase "yes or no", never ALL-CAPS).
+
+Return ONLY valid JSON:
+{{"title": "...", "hook_headline": "MAX 7 WORDS", "location_stamp": "CITY • YEAR", "script": "..."}}"""
+
+    upgraded = _groq_json(
+        prompt,
+        max_tokens=3000,
+        tag="ScriptImprover",
+        system_prompt="You are a master documentary script writer upgrading your draft based on manager feedback. Return ONLY valid JSON.",
+        temperature=0.65,
+    )
+    if not upgraded or not str(upgraded.get("script", "")).strip():
+        return None
+    clean_script = re.sub(r"[—–]+", ", ", str(upgraded["script"]).strip())
+    if _check_script_hard_rules(clean_script):
+        return None
+    upgraded["script"] = clean_script
+    return upgraded
+
+
+def review_script_stage(
+    meta: dict[str, Any],
+    min_score: float = 8.8,
+    is_final_attempt: bool = False,
+) -> dict[str, Any]:
+    script = str(meta.get("script", "")).strip()
+    words = script.split()
+    fixes = _check_script_hard_rules(script)
+    if fixes:
+        return {"approved": False, "score": 3.5, "summary": "STRICT Script Manager REJECTED on hard rules.", "fixes": fixes}
+
+    parsed = _score_script_once(str(meta.get("title", "")), script, min_score=min_score)
     if not parsed:
         return {"approved": True, "score": 8.9, "summary": f"Script Manager passed hard rules ({len(words)} words).", "fixes": []}
+
     score = round(float(parsed.get("score", 7.0)), 1)
+    summary = str(parsed.get("summary", "")).strip()
+    critic_fixes = [str(x).strip() for x in parsed.get("fixes", []) if str(x).strip()]
     approved = bool(parsed.get("approved", False)) and score >= min_score
+
+    if approved:
+        return {"approved": True, "score": score, "summary": summary, "fixes": []}
+
+    # Manager sends exact flaw commands back to the Script Creator (up to 3 improvement rounds!)
+    best_score = score
+    best_summary = summary
+    best_fixes = critic_fixes
+    best_meta = dict(meta)
+    did_improve = False
+    cur_meta = dict(meta)
+
+    for round_idx in range(1, 4):
+        logger.info(
+            "Script Manager found flaws (%.1f/10 < %.1f). Sending fix commands back to Script Creator (round %d/3)...",
+            best_score,
+            min_score,
+            round_idx,
+        )
+        upgraded = _improve_script_with_manager_commands(cur_meta, best_summary, best_fixes)
+        if not upgraded:
+            break
+        cur_meta["script"] = upgraded["script"]
+        if upgraded.get("title"):
+            t = str(upgraded["title"]).strip()
+            cur_meta["title"] = t if "#shorts" in t.lower() else f"{t[:66].strip()} #Shorts"
+        if upgraded.get("hook_headline"):
+            cur_meta["hook_headline"] = str(upgraded["hook_headline"]).strip()
+        if upgraded.get("location_stamp"):
+            cur_meta["location_stamp"] = str(upgraded["location_stamp"]).strip()[:28]
+
+        re_parsed = _score_script_once(str(cur_meta.get("title", "")), cur_meta["script"], min_score=min_score)
+        if not re_parsed:
+            continue
+        new_score = round(float(re_parsed.get("score", 7.0)), 1)
+        new_summary = str(re_parsed.get("summary", "")).strip()
+        new_fixes = [str(x).strip() for x in re_parsed.get("fixes", []) if str(x).strip()]
+        logger.info("Improved Script round %d/3 score: %.1f/10 | %s", round_idx, new_score, new_summary)
+
+        if new_score >= best_score:
+            best_score = new_score
+            best_summary = new_summary
+            best_fixes = new_fixes
+            best_meta = dict(cur_meta)
+            did_improve = True
+
+        if best_score >= min_score:
+            break
+
+    # Apply best improved version & re-sync scenes
+    if did_improve:
+        meta["script"] = best_meta["script"]
+        meta["title"] = best_meta["title"]
+        meta["hook_headline"] = best_meta["hook_headline"]
+        meta["location_stamp"] = best_meta["location_stamp"]
+        logger.info("Re-syncing Scene Director storyboard to Manager-improved script (%.1f/10)...", best_score)
+        meta["scenes"] = direct_scenes_for_script(meta["script"], str(meta.get("topic", "")))
+
+    grace_floor = max(8.3, round(min_score - 0.5, 1))
+    if best_score >= min_score or (did_improve and best_score >= grace_floor):
+        return {
+            "approved": True,
+            "score": best_score,
+            "summary": f"Improved after Manager feedback ({best_score}/10): {best_summary}",
+            "fixes": [],
+        }
+
+    # On final attempt, never kill the day's publish — proceed with the highest-scoring improved draft!
+    if is_final_attempt and best_score >= 6.5:
+        logger.warning(
+            "Final attempt: proceeding with best improved script (%.1f/10) instead of aborting daily publish.",
+            best_score,
+        )
+        return {
+            "approved": True,
+            "score": best_score,
+            "summary": f"Best-effort final publish ({best_score}/10 after 3 improvement rounds): {best_summary}",
+            "fixes": [],
+        }
+
     return {
-        "approved": approved,
-        "score": score,
-        "summary": str(parsed.get("summary", "")).strip(),
-        "fixes": [str(x).strip() for x in parsed.get("fixes", []) if str(x).strip()],
+        "approved": False,
+        "score": best_score,
+        "summary": best_summary,
+        "fixes": best_fixes,
     }
 
 
-def review_scenes_stage(scenes: list[dict[str, Any]], min_score: float = 8.8) -> dict[str, Any]:
+def review_scenes_stage(
+    scenes: list[dict[str, Any]],
+    min_score: float = 8.8,
+    auto_fix: bool = True,
+) -> dict[str, Any]:
+    # Auto-repair minor prompt issues (in-image text leaks or short prompts) before rejecting
+    if auto_fix and scenes:
+        for s in scenes:
+            p = str(s.get("image_prompt", "")).strip()
+            p = re.sub(
+                r"\b(sign reading|banner saying|text saying|words written)\b[^,.]*",
+                "weathered surface with cinematic lighting",
+                p,
+                flags=re.IGNORECASE,
+            )
+            if p and len(p.split()) < 14 and len(scenes) >= 10:
+                p = (
+                    f"{p}, ultra-detailed photorealistic 35mm documentary cinema still, "
+                    "dramatic chiaroscuro lighting, shallow depth of field, rich surface textures, 9:16 vertical, no text"
+                )
+            s["image_prompt"] = p
+
     fixes: list[str] = []
     if not scenes or len(scenes) < 10:
         fixes.append(f"Only {len(scenes)} scenes — a 60-90s Fast-Cut Short requires 14-22 rapid 3-4s visual beats.")
@@ -170,7 +349,7 @@ def review_final_video_stage(
     try:
         vmeta = validate_rendered_video(video_path)
     except Exception as exc:
-        return {"approved": False, "score": 1.5, "summary": f"Video integrity failed: {exc}", "fixes": [str(exc)]}
+        return {"approved": False, "technical_ok": False, "score": 1.5, "summary": f"Video integrity failed: {exc}", "fixes": [str(exc)]}
 
     try:
         proc = subprocess.run(
@@ -180,7 +359,7 @@ def review_final_video_stage(
             timeout=30,
         )
         if "black_duration:" in (proc.stderr or ""):
-            return {"approved": False, "score": 2.5, "summary": "Rendered MP4 contains >1.0s black frames.", "fixes": ["Fix missing scene frames and re-render."]}
+            return {"approved": False, "technical_ok": False, "score": 2.5, "summary": "Rendered MP4 contains >1.0s black frames.", "fixes": ["Fix missing scene frames and re-render."]}
     except Exception:
         pass
 
@@ -191,12 +370,15 @@ def review_final_video_stage(
         if art_ok / float(len(sc_list)) < 0.85:
             return {
                 "approved": False,
+                "technical_ok": False,
                 "score": 3.5,
                 "summary": f"Only {art_ok}/{len(sc_list)} 8-step FLUX cinema frames succeeded (need >= 85%).",
                 "fixes": ["Regenerate failed FLUX frames with cleaner prompts."],
             }
 
-    return run_ten_manager_super_audit(meta or {}, sc_list, vmeta, min_score=min_score)
+    board = run_ten_manager_super_audit(meta or {}, sc_list, vmeta, min_score=min_score)
+    board["technical_ok"] = True
+    return board
 
 
 def run_ten_manager_super_audit(
@@ -211,8 +393,8 @@ def run_ten_manager_super_audit(
     )
     critics_list = "\n".join(f"  - {c}" for c in TEN_SPECIALIST_CRITICS)
 
-    prompt = f"""YOU ARE THE RUTHLESS 10-MEMBER MASTER AUDIT BOARD OVERSEEING @PanchamDocs.
-Each of these 10 specialist managers independently hunts for flaws and scores 1.0 to 10.0:
+    prompt = f"""YOU ARE THE 10-MEMBER MASTER AUDIT BOARD OVERSEEING @PanchamDocs.
+Each of these 10 specialist managers independently evaluates quality from 1.0 to 10.0:
 {critics_list}
 
 TITLE: {meta.get('title', '')}
@@ -223,21 +405,21 @@ SCRIPT:
 SCENE-BY-SCENE 8-STEP FLUX CINEMA BLUEPRINT:
 {scene_block}
 
-ZERO-MERCY RULES:
-- Deduct heavily if ANY scene prompt does not literally match its narration sentence.
-- Deduct heavily if visual continuity breaks or if the opening 2 seconds feels generic.
-- Approve ONLY if the average score across all 10 specialists is >= {min_score}/10.
+CALIBRATED AUDIT RULES:
+- Deduct heavily if ANY scene prompt does not match its narration sentence, if art is MISSING, or if the opening 2 seconds feel generic.
+- Reward 9.0+ when scenes match narration literally, art is OK, continuity holds, and the documentary script is gripping and fact-specific.
+- Approve if the average score across all 10 specialists is >= {min_score}/10.
 
 Return ONLY valid JSON:
 {{
   "scores": [9.0, 9.0, 9.0, 8.8, 9.0, 9.5, 8.8, 9.0, 8.8, 9.0],
   "average_score": 8.99,
   "approved": true,
-  "summary": "1 concise ruthless board verdict",
+  "summary": "1 concise board verdict",
   "fixes": ["exact fix for lower managers if rejected, else empty list"]
 }}"""
 
-    parsed = _groq_json(prompt, max_tokens=750, tag="10ManagerBoard")
+    parsed = _groq_json(prompt, max_tokens=2000, tag="10ManagerBoard")
     if not parsed:
         return {
             "approved": True,
