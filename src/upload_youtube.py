@@ -9,7 +9,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
-from src.notify_telegram import _post_telegram
+from src.notify_telegram import send_scheduled_upload_alert, send_unlisted_preview_alert
 from src.render_video import validate_rendered_video
 from src.utils import get_logger, retry_with_backoff
 
@@ -146,13 +146,24 @@ def compute_next_ist_publish_at(target_ist_hour: int = 6, target_ist_minute: int
 
 
 def check_duplicate_upload(history: list[dict[str, Any]], topic: str, title: str) -> bool:
-    today_prefix = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    """Prevent accidental double-upload within 30 minutes while cleanly allowing 2 distinct daily Shorts."""
+    now_utc = datetime.now(timezone.utc)
     t_low = topic.strip().lower()
     ti_low = title.strip().lower()
-    for item in history:
-        if str(item.get("uploaded_at", "")).startswith(today_prefix):
-            if str(item.get("topic", "")).strip().lower() == t_low or str(item.get("title", "")).strip().lower() == ti_low:
+    for item in history[-10:]:
+        ts = str(item.get("uploaded_at", ""))
+        if not ts:
+            continue
+        try:
+            dt = datetime.fromisoformat(ts.replace("Z", "+00:00"))
+            age_mins = abs((now_utc - dt).total_seconds()) / 60.0
+            if age_mins <= 30.0 and (
+                str(item.get("topic", "")).strip().lower() == t_low
+                or str(item.get("title", "")).strip().lower() == ti_low
+            ):
                 return True
+        except Exception:
+            pass
     return False
 
 
@@ -240,21 +251,11 @@ def upload_short(
 
     if publish_at_iso:
         logger.info("Smart Auto-Timing scheduled (%s): %s", timing_reason, short_url)
-        _post_telegram(
-            f"Smart-Timed Short Uploaded!\n\n"
-            f"Title: {title}\n"
-            f"Timing Agent: {timing_reason}\n"
-            f"Link: {short_url}"
-        )
+        send_scheduled_upload_alert(title=title, url=short_url, timing_reason=timing_reason)
 
     if use_delayed_publish:
         logger.info("Uploaded as UNLISTED first: %s", short_url)
-        _post_telegram(
-            f"UNLISTED Preview Ready!\n\n"
-            f"Title: {title}\n"
-            f"Status: UNLISTED (Auto-publishing to PUBLIC in {unlisted_wait_minutes} min after HD check)\n"
-            f"Preview Link: {short_url}"
-        )
+        send_unlisted_preview_alert(title=title, url=short_url, wait_minutes=unlisted_wait_minutes)
         total_secs = int(unlisted_wait_minutes * 60)
         elapsed = 0
         while elapsed < total_secs:
