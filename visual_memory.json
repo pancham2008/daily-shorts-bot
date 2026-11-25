@@ -1,14 +1,16 @@
 {
-  "generation": 4,
+  "generation": 5,
   "master_visual_rules": [
-    "Deploy a motorized variable ND filter on the 65mm anamorphic lens to dynamically control exposure during mist sequences, preserving highlight detail while deepening shadows for richer contrast.",
-    "Integrate a synchronized 12‑channel RGB LED array behind the programmable mist rig to color‑grade volumetric ribbons in‑camera, allowing real‑time atmospheric hues without post‑production grading.",
-    "Add a high‑speed 4K/240fps capture mode on the macro rig with a stacked sensor for ultra‑slow motion of water droplets and ash particles, revealing micro‑physics with crystal‑clear clarity."
+    "Mount a motorized variable ND filter on the 65mm anamorphic lens with programmable tilt to modulate exposure and depth-of-field in real time during mist sequences, preserving highlight detail while deepening shadows for richer contrast.",
+    "Integrate a synchronized 12‑channel RGB LED array behind the programmable mist rig, programmed to pulse and shift hue with the narrative beats, enabling in‑camera color grading of volumetric ribbons without post‑production.",
+    "Deploy a high‑speed 4K/240fps stacked‑sensor macro rig on a precision tilt‑shift mount to capture ultra‑slow‑motion of water droplets and ash particles, revealing micro‑physics with crystal‑clear clarity while maintaining optical focus shifts.",
+    "Add a programmable edge‑lighting rig with motorized Fresnel spots that trace the contours of mist formations, creating dynamic rim light that sculpts depth and prevents flat illumination."
   ],
   "visual_avoid_rules": [
-    "Never use static, uniform backlights that flatten the mist; always incorporate moving rim or edge lighting to sculpt depth.",
-    "Avoid any digital depth‑of‑field simulation; all focus shifts must be achieved optically with the tilt‑shift macro rig."
+    "Never revert to static, uniform backlights that flatten the mist; always use moving rim or edge lighting.",
+    "Do not employ any digital depth‑of‑field simulation; all focus transitions must be achieved optically via the tilt‑shift macro rig.",
+    "Avoid using fixed ND filters that cannot adapt to changing light conditions during mist sequences."
   ],
-  "latest_upgrade_note": "Introducing in‑camera dynamic ND and RGB mist lighting plus ultra‑slow‑mo macro capture to amplify texture, depth, and atmospheric richness.",
-  "updated_at": "2026-11-24T13:34:34.362818+00:00"
+  "latest_upgrade_note": "In‑camera dynamic ND, RGB mist lighting, and ultra‑slow‑mo tilt‑shift macro capture now amplify texture, depth, and atmospheric richness for FLUX.1‑schnell.",
+  "updated_at": "2026-11-25T01:39:21.143052+00:00"
 }

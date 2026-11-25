@@ -1,42 +1,42 @@
 {
-  "updated_at": "2026-11-24T13:27:26.390799+00:00",
-  "total_videos": 3,
-  "measured_videos": 3,
-  "total_views": 389,
-  "total_likes": 30,
-  "total_comments": 1,
+  "updated_at": "2026-11-25T01:30:17.656820+00:00",
+  "total_videos": 4,
+  "measured_videos": 4,
+  "total_views": 636,
+  "total_likes": 40,
+  "total_comments": 2,
   "best_video_type": "real_survival_miracles",
-  "today_video_type": "historical_mysteries_treasures",
+  "today_video_type": "fbi_psychology_power",
   "best_hook_style": "impossible_number",
-  "today_hook_style": "unsolved_question",
+  "today_hook_style": "secret_mechanism",
   "latest_ai_critique": "",
   "next_experiment": "Test ticking-clock opening hook vs moment-of-crisis hook on real_survival_miracles.",
   "top_performing": [
     {
       "topic": "real_survival_miracles",
       "video_type": "real_survival_miracles",
-      "views": 344,
-      "likes": 28,
-      "comments": 1,
-      "score": 971.33,
+      "views": 390,
+      "likes": 29,
+      "comments": 2,
+      "score": 1059.36,
+      "metrics_status": "api_ok"
+    },
+    {
+      "topic": "historical_mysteries_treasures",
+      "video_type": "historical_mysteries_treasures",
+      "views": 199,
+      "likes": 9,
+      "comments": 0,
+      "score": 424.45,
       "metrics_status": "api_ok"
     },
     {
       "topic": "genius_heists_escapes",
       "video_type": "genius_heists_escapes",
-      "views": 44,
+      "views": 46,
       "likes": 2,
       "comments": 0,
-      "score": 164.91,
-      "metrics_status": "api_ok"
-    },
-    {
-      "topic": "retail_pricing_trap",
-      "video_type": "retail_pricing_trap",
-      "views": 1,
-      "likes": 0,
-      "comments": 0,
-      "score": 1.0,
+      "score": 162.96,
       "metrics_status": "api_ok"
     }
   ]
