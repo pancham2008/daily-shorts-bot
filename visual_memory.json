@@ -1,16 +1,14 @@
 {
-  "generation": 5,
+  "generation": 6,
   "master_visual_rules": [
-    "Mount a motorized variable ND filter on the 65mm anamorphic lens with programmable tilt to modulate exposure and depth-of-field in real time during mist sequences, preserving highlight detail while deepening shadows for richer contrast.",
-    "Integrate a synchronized 12‑channel RGB LED array behind the programmable mist rig, programmed to pulse and shift hue with the narrative beats, enabling in‑camera color grading of volumetric ribbons without post‑production.",
-    "Deploy a high‑speed 4K/240fps stacked‑sensor macro rig on a precision tilt‑shift mount to capture ultra‑slow‑motion of water droplets and ash particles, revealing micro‑physics with crystal‑clear clarity while maintaining optical focus shifts.",
-    "Add a programmable edge‑lighting rig with motorized Fresnel spots that trace the contours of mist formations, creating dynamic rim light that sculpts depth and prevents flat illumination."
+    "Integrate a dual‑axis motorized polarizing filter on the anamorphic lens to dynamically control glare and enhance the saturation of mist colors in real time, preserving sky contrast while deepening atmospheric layers.",
+    "Deploy a programmable volumetric fog injector with micro‑particle diffusion control synchronized to the 12‑channel RGB LED array, allowing precise density modulation that matches narrative tension and creates in‑camera depth cues.",
+    "Add a high‑precision laser‑tracked focus system to the tilt‑shift macro rig, enabling sub‑millimeter focus pulls that follow moving droplets and ash clouds, delivering seamless optical depth transitions without digital interpolation."
   ],
   "visual_avoid_rules": [
-    "Never revert to static, uniform backlights that flatten the mist; always use moving rim or edge lighting.",
-    "Do not employ any digital depth‑of‑field simulation; all focus transitions must be achieved optically via the tilt‑shift macro rig.",
-    "Avoid using fixed ND filters that cannot adapt to changing light conditions during mist sequences."
+    "Never rely on post‑production color grading to compensate for mist hue; all color shifts must be achieved in‑camera via the RGB LED and polarizer system.",
+    "Do not use any fixed‑position fog or mist sources that cannot be dynamically modulated; all atmospheric elements must be programmable and responsive to narrative beats."
   ],
-  "latest_upgrade_note": "In‑camera dynamic ND, RGB mist lighting, and ultra‑slow‑mo tilt‑shift macro capture now amplify texture, depth, and atmospheric richness for FLUX.1‑schnell.",
-  "updated_at": "2026-11-25T01:39:21.143052+00:00"
+  "latest_upgrade_note": "Dynamic polarizing control and laser‑tracked focus now deliver hyper‑realistic, richly textured mist that evolves organically with the story.",
+  "updated_at": "2026-11-25T02:22:05.125622+00:00"
 }

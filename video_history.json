@@ -21,7 +21,7 @@
       "likes": 0,
       "comments": 0,
       "score": 1.0,
-      "last_checked": "2026-11-25T01:30:17.656820+00:00"
+      "last_checked": "2026-11-25T02:13:50.387213+00:00"
     },
     {
       "video_id": "T_I-ewbpc6I",
@@ -44,7 +44,7 @@
       "likes": 2,
       "comments": 0,
       "score": 162.96,
-      "last_checked": "2026-11-25T01:30:17.656820+00:00"
+      "last_checked": "2026-11-25T02:13:50.387213+00:00"
     },
     {
       "video_id": "E4fdIeblvuk",
@@ -67,7 +67,7 @@
       "likes": 29,
       "comments": 2,
       "score": 1059.36,
-      "last_checked": "2026-11-25T01:30:17.656820+00:00"
+      "last_checked": "2026-11-25T02:13:50.387213+00:00"
     },
     {
       "video_id": "P9zSM15ipDQ",
@@ -90,7 +90,7 @@
       "likes": 9,
       "comments": 0,
       "score": 424.45,
-      "last_checked": "2026-11-25T01:30:17.656820+00:00"
+      "last_checked": "2026-11-25T02:13:50.387213+00:00"
     },
     {
       "video_id": "rb1LtiPUaPs",
@@ -102,6 +102,29 @@
       "uploaded_at": "2026-11-25T01:39:25.193702+00:00",
       "privacy_status": "private",
       "processing_status": "smart_scheduled (Default prime slot 07:30 IST (collecting baseline views))",
+      "manager_scores": {
+        "script": 8.9,
+        "scenes": 9.1,
+        "audio": 9.5,
+        "video": 8.99
+      },
+      "metrics_status": "api_ok",
+      "views": 0,
+      "likes": 0,
+      "comments": 0,
+      "score": 0.0,
+      "last_checked": "2026-11-25T02:13:50.387213+00:00"
+    },
+    {
+      "video_id": "FbE82oiE0Do",
+      "url": "https://www.youtube.com/shorts/FbE82oiE0Do",
+      "topic": "mega_engineering_disasters",
+      "title": "How a 0.5‑inch Plate Crashed a 1,200‑ton Bridge #Shorts",
+      "video_type": "mega_engineering_disasters",
+      "hook_style": "ticking_clock",
+      "uploaded_at": "2026-11-25T02:22:09.431621+00:00",
+      "privacy_status": "private",
+      "processing_status": "smart_scheduled (Default prime slot 09:00 IST (collecting baseline views))",
       "manager_scores": {
         "script": 8.9,
         "scenes": 9.1,
