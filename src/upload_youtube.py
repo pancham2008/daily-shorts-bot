@@ -199,6 +199,7 @@ def upload_short(
     schedule_ist_hour: int | None = 6,
     history: list[dict[str, Any]] | None = None,
     topic: str = "",
+    contains_synthetic_media: bool | None = None,
 ) -> dict[str, Any]:
     from googleapiclient.http import MediaFileUpload
 
@@ -219,16 +220,24 @@ def upload_short(
     use_delayed_publish = target_privacy == "public" and not publish_at_iso and unlisted_wait_minutes > 0
     initial_privacy = "private" if publish_at_iso else ("unlisted" if use_delayed_publish else target_privacy)
 
+    if contains_synthetic_media is None:
+        contains_synthetic_media = os.environ.get("CONTAINS_SYNTHETIC_MEDIA", "false").strip().lower() == "true"
+
     body = {
         "snippet": {
             "title": title[:100],
             "description": description[:5000],
             "tags": tags[:15],
             "categoryId": str(category_id),
+            "defaultLanguage": "en",
+            "defaultAudioLanguage": "en-US",
         },
         "status": {
             "privacyStatus": initial_privacy,
             "selfDeclaredMadeForKids": bool(made_for_kids),
+            "containsSyntheticMedia": bool(contains_synthetic_media),
+            "license": "youtube",
+            "embeddable": True,
             **({"publishAt": publish_at_iso} if publish_at_iso else {}),
         },
     }
