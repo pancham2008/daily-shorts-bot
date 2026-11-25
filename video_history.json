@@ -21,7 +21,7 @@
       "likes": 0,
       "comments": 0,
       "score": 1.0,
-      "last_checked": "2026-11-25T02:13:50.387213+00:00"
+      "last_checked": "2026-11-25T13:33:05.335768+00:00"
     },
     {
       "video_id": "T_I-ewbpc6I",
@@ -40,11 +40,11 @@
         "video": 9.08
       },
       "metrics_status": "api_ok",
-      "views": 46,
+      "views": 48,
       "likes": 2,
       "comments": 0,
-      "score": 162.96,
-      "last_checked": "2026-11-25T02:13:50.387213+00:00"
+      "score": 161.33,
+      "last_checked": "2026-11-25T13:33:05.335768+00:00"
     },
     {
       "video_id": "E4fdIeblvuk",
@@ -63,11 +63,11 @@
         "video": 9.11
       },
       "metrics_status": "api_ok",
-      "views": 390,
+      "views": 403,
       "likes": 29,
       "comments": 2,
-      "score": 1059.36,
-      "last_checked": "2026-11-25T02:13:50.387213+00:00"
+      "score": 1066.73,
+      "last_checked": "2026-11-25T13:33:05.335768+00:00"
     },
     {
       "video_id": "P9zSM15ipDQ",
@@ -86,11 +86,11 @@
         "video": 9.09
       },
       "metrics_status": "api_ok",
-      "views": 199,
-      "likes": 9,
+      "views": 270,
+      "likes": 13,
       "comments": 0,
-      "score": 424.45,
-      "last_checked": "2026-11-25T02:13:50.387213+00:00"
+      "score": 561.3,
+      "last_checked": "2026-11-25T13:33:05.335768+00:00"
     },
     {
       "video_id": "rb1LtiPUaPs",
@@ -109,11 +109,11 @@
         "video": 8.99
       },
       "metrics_status": "api_ok",
-      "views": 0,
-      "likes": 0,
+      "views": 16,
+      "likes": 2,
       "comments": 0,
-      "score": 0.0,
-      "last_checked": "2026-11-25T02:13:50.387213+00:00"
+      "score": 206.0,
+      "last_checked": "2026-11-25T13:33:05.335768+00:00"
     },
     {
       "video_id": "FbE82oiE0Do",
@@ -125,6 +125,29 @@
       "uploaded_at": "2026-11-25T02:22:09.431621+00:00",
       "privacy_status": "private",
       "processing_status": "smart_scheduled (Default prime slot 09:00 IST (collecting baseline views))",
+      "manager_scores": {
+        "script": 8.9,
+        "scenes": 9.1,
+        "audio": 9.5,
+        "video": 8.99
+      },
+      "metrics_status": "api_ok",
+      "views": 11,
+      "likes": 0,
+      "comments": 0,
+      "score": 11.0,
+      "last_checked": "2026-11-25T13:33:05.335768+00:00"
+    },
+    {
+      "video_id": "QTHwivhxH90",
+      "url": "https://www.youtube.com/shorts/QTHwivhxH90",
+      "topic": "real_survival_miracles",
+      "title": "Sherpa Survives 6 Days in Everest Death Zone Miracle #Shorts",
+      "video_type": "real_survival_miracles",
+      "hook_style": "impossible_number",
+      "uploaded_at": "2026-11-25T13:41:18.013935+00:00",
+      "privacy_status": "private",
+      "processing_status": "smart_scheduled (Default prime slot 20:00 IST (collecting baseline views))",
       "manager_scores": {
         "script": 8.9,
         "scenes": 9.1,

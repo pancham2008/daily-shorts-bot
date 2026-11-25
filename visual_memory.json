@@ -1,14 +1,15 @@
 {
-  "generation": 6,
+  "generation": 7,
   "master_visual_rules": [
-    "Integrate a dual‑axis motorized polarizing filter on the anamorphic lens to dynamically control glare and enhance the saturation of mist colors in real time, preserving sky contrast while deepening atmospheric layers.",
-    "Deploy a programmable volumetric fog injector with micro‑particle diffusion control synchronized to the 12‑channel RGB LED array, allowing precise density modulation that matches narrative tension and creates in‑camera depth cues.",
-    "Add a high‑precision laser‑tracked focus system to the tilt‑shift macro rig, enabling sub‑millimeter focus pulls that follow moving droplets and ash clouds, delivering seamless optical depth transitions without digital interpolation."
+    "Integrate a real‑time hyperspectral imaging sensor on the anamorphic rig to capture and render subtle mist color shifts across the visible spectrum, feeding directly into the programmable RGB LED array for in‑camera hue modulation.",
+    "Employ a synchronized multi‑axis gimbal‑mounted micro‑diffuser array that can vary particle size on‑the‑fly, enabling the fog injector to transition from fine vapor to dense ash clouds within a single take without stopping the camera.",
+    "Upgrade the laser‑tracked focus system with AI‑driven predictive tracking that anticipates droplet trajectories, allowing sub‑micron focus pulls that remain razor‑sharp during rapid motion."
   ],
   "visual_avoid_rules": [
-    "Never rely on post‑production color grading to compensate for mist hue; all color shifts must be achieved in‑camera via the RGB LED and polarizer system.",
-    "Do not use any fixed‑position fog or mist sources that cannot be dynamically modulated; all atmospheric elements must be programmable and responsive to narrative beats."
+    "Do not revert to any static lighting gels; all color changes must originate from the programmable LED and polarizer system.",
+    "Avoid any post‑production depth compositing; depth cues must be generated in‑camera via the fog injector and focus rig.",
+    "Never use manual focus pulls that are not linked to the AI predictive system."
   ],
-  "latest_upgrade_note": "Dynamic polarizing control and laser‑tracked focus now deliver hyper‑realistic, richly textured mist that evolves organically with the story.",
-  "updated_at": "2026-11-25T02:22:05.125622+00:00"
+  "latest_upgrade_note": "AI‑driven predictive focus and hyperspectral mist control now deliver ultra‑fine, organically shifting atmospheric texture directly in‑camera.",
+  "updated_at": "2026-11-25T13:41:10.085627+00:00"
 }
