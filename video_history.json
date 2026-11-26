@@ -21,7 +21,7 @@
       "likes": 0,
       "comments": 0,
       "score": 1.0,
-      "last_checked": "2026-11-26T01:30:14.260718+00:00"
+      "last_checked": "2026-11-26T13:58:26.016723+00:00"
     },
     {
       "video_id": "T_I-ewbpc6I",
@@ -40,11 +40,11 @@
         "video": 9.08
       },
       "metrics_status": "api_ok",
-      "views": 48,
+      "views": 49,
       "likes": 2,
       "comments": 0,
-      "score": 161.33,
-      "last_checked": "2026-11-26T01:30:14.260718+00:00"
+      "score": 160.63,
+      "last_checked": "2026-11-26T13:58:26.016723+00:00"
     },
     {
       "video_id": "E4fdIeblvuk",
@@ -67,7 +67,7 @@
       "likes": 29,
       "comments": 2,
       "score": 1067.9,
-      "last_checked": "2026-11-26T01:30:14.260718+00:00"
+      "last_checked": "2026-11-26T13:58:26.016723+00:00"
     },
     {
       "video_id": "P9zSM15ipDQ",
@@ -86,11 +86,11 @@
         "video": 9.09
       },
       "metrics_status": "api_ok",
-      "views": 278,
+      "views": 280,
       "likes": 13,
       "comments": 0,
-      "score": 566.53,
-      "last_checked": "2026-11-26T01:30:14.260718+00:00"
+      "score": 567.86,
+      "last_checked": "2026-11-26T13:58:26.016723+00:00"
     },
     {
       "video_id": "rb1LtiPUaPs",
@@ -109,11 +109,11 @@
         "video": 8.99
       },
       "metrics_status": "api_ok",
-      "views": 17,
+      "views": 19,
       "likes": 2,
       "comments": 0,
-      "score": 207.0,
-      "last_checked": "2026-11-26T01:30:14.260718+00:00"
+      "score": 209.0,
+      "last_checked": "2026-11-26T13:58:26.016723+00:00"
     },
     {
       "video_id": "FbE82oiE0Do",
@@ -136,7 +136,7 @@
       "likes": 0,
       "comments": 0,
       "score": 11.0,
-      "last_checked": "2026-11-26T01:30:14.260718+00:00"
+      "last_checked": "2026-11-26T13:58:26.016723+00:00"
     },
     {
       "video_id": "QTHwivhxH90",
@@ -155,11 +155,11 @@
         "video": 8.99
       },
       "metrics_status": "api_ok",
-      "views": 9,
+      "views": 11,
       "likes": 1,
       "comments": 0,
-      "score": 104.0,
-      "last_checked": "2026-11-26T01:30:14.260718+00:00"
+      "score": 106.0,
+      "last_checked": "2026-11-26T13:58:26.016723+00:00"
     },
     {
       "video_id": "WnWlUDsEcHk",
@@ -171,6 +171,29 @@
       "uploaded_at": "2026-11-26T01:37:02.521297+00:00",
       "privacy_status": "private",
       "processing_status": "smart_scheduled (Default prime slot 07:30 IST (collecting baseline views))",
+      "manager_scores": {
+        "script": 8.9,
+        "scenes": 9.1,
+        "audio": 9.5,
+        "video": 8.99
+      },
+      "metrics_status": "api_ok",
+      "views": 7,
+      "likes": 0,
+      "comments": 0,
+      "score": 7.0,
+      "last_checked": "2026-11-26T13:58:26.016723+00:00"
+    },
+    {
+      "video_id": "WtX1jXAdMEc",
+      "url": "https://www.youtube.com/shorts/WtX1jXAdMEc",
+      "topic": "historical_mysteries_treasures",
+      "title": "Brink’s‑Mat Gold Heist: The Missing Millions Mystery #Shorts",
+      "video_type": "historical_mysteries_treasures",
+      "hook_style": "moment_of_crisis",
+      "uploaded_at": "2026-11-26T14:19:16.298917+00:00",
+      "privacy_status": "public",
+      "processing_status": "upload=processed, processing=succeeded",
       "manager_scores": {
         "script": 8.9,
         "scenes": 9.1,

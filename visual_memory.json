@@ -1,16 +1,14 @@
 {
-  "generation": 8,
+  "generation": 9,
   "master_visual_rules": [
-    "Integrate a real‑time hyperspectral imaging sensor on the anamorphic rig to capture and render subtle mist color shifts across the visible spectrum, feeding directly into the programmable RGB LED array for in‑camera hue modulation.",
-    "Employ a synchronized multi‑axis gimbal‑mounted micro‑diffuser array that can vary particle size on‑the‑fly, enabling the fog injector to transition from fine vapor to dense ash clouds within a single take without stopping the camera.",
-    "Upgrade the laser‑tracked focus system with AI‑driven predictive tracking that anticipates droplet trajectories, allowing sub‑micron focus pulls that remain razor‑sharp during rapid motion.",
-    "Add a volumetric light‑field projector that projects programmable, wavelength‑specific lattices into the mist, creating dynamic, in‑camera light‑sculpted silhouettes that evolve with scene tempo."
+    "Integrate a dual‑layer adaptive polarizer stack synced to the hyperspectral sensor, allowing on‑the‑fly spectral slicing of mist hues for real‑time color gradients without post‑processing.",
+    "Deploy a micro‑fluidic fog injector array with programmable droplet density gradients, enabling seamless transitions from whisper‑thin vapor to thick, particulate ash while preserving edge sharpness.",
+    "Utilize AI‑driven volumetric lattice modulation that maps audio tempo to wavelength‑specific light‑field patterns, sculpting mist silhouettes that pulse in perfect rhythm with the score."
   ],
   "visual_avoid_rules": [
-    "Do not revert to any static lighting gels; all color changes must originate from the programmable LED and polarizer system.",
-    "Avoid any post‑production depth compositing; depth cues must be generated in‑camera via the fog injector and focus rig.",
-    "Never use manual focus pulls that are not linked to the AI predictive system."
+    "Do not introduce any external CGI elements; all depth and texture must be generated in‑camera.",
+    "Avoid static camera rigs; every shot must incorporate motion‑compensated gimbal stabilization linked to the AI focus system."
   ],
-  "latest_upgrade_note": "The new volumetric light‑field projector adds programmable, in‑camera light lattices within hyperspectral mist, delivering unprecedented atmospheric texture and depth.",
-  "updated_at": "2026-11-26T01:36:57.970806+00:00"
+  "latest_upgrade_note": "The adaptive polarizer stack combined with micro‑fluidic fog injectors creates hyper‑realistic, dynamically shifting mist that breathes life into every frame.",
+  "updated_at": "2026-11-26T14:07:11.120331+00:00"
 }
