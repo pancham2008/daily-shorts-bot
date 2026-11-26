@@ -1,9 +1,9 @@
 {
-  "updated_at": "2026-11-25T13:33:05.335768+00:00",
-  "total_videos": 6,
-  "measured_videos": 6,
-  "total_views": 749,
-  "total_likes": 46,
+  "updated_at": "2026-11-26T01:30:14.260718+00:00",
+  "total_videos": 7,
+  "measured_videos": 7,
+  "total_views": 769,
+  "total_likes": 47,
   "total_comments": 2,
   "best_video_type": "real_survival_miracles",
   "today_video_type": "real_survival_miracles",
@@ -15,28 +15,28 @@
     {
       "topic": "real_survival_miracles",
       "video_type": "real_survival_miracles",
-      "views": 403,
+      "views": 405,
       "likes": 29,
       "comments": 2,
-      "score": 1066.73,
+      "score": 1067.9,
       "metrics_status": "api_ok"
     },
     {
       "topic": "historical_mysteries_treasures",
       "video_type": "historical_mysteries_treasures",
-      "views": 270,
+      "views": 278,
       "likes": 13,
       "comments": 0,
-      "score": 561.3,
+      "score": 566.53,
       "metrics_status": "api_ok"
     },
     {
       "topic": "fbi_psychology_power",
       "video_type": "fbi_psychology_power",
-      "views": 16,
+      "views": 17,
       "likes": 2,
       "comments": 0,
-      "score": 206.0,
+      "score": 207.0,
       "metrics_status": "api_ok"
     }
   ]

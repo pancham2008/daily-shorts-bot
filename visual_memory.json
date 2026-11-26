@@ -1,15 +1,16 @@
 {
-  "generation": 7,
+  "generation": 8,
   "master_visual_rules": [
     "Integrate a real‑time hyperspectral imaging sensor on the anamorphic rig to capture and render subtle mist color shifts across the visible spectrum, feeding directly into the programmable RGB LED array for in‑camera hue modulation.",
     "Employ a synchronized multi‑axis gimbal‑mounted micro‑diffuser array that can vary particle size on‑the‑fly, enabling the fog injector to transition from fine vapor to dense ash clouds within a single take without stopping the camera.",
-    "Upgrade the laser‑tracked focus system with AI‑driven predictive tracking that anticipates droplet trajectories, allowing sub‑micron focus pulls that remain razor‑sharp during rapid motion."
+    "Upgrade the laser‑tracked focus system with AI‑driven predictive tracking that anticipates droplet trajectories, allowing sub‑micron focus pulls that remain razor‑sharp during rapid motion.",
+    "Add a volumetric light‑field projector that projects programmable, wavelength‑specific lattices into the mist, creating dynamic, in‑camera light‑sculpted silhouettes that evolve with scene tempo."
   ],
   "visual_avoid_rules": [
     "Do not revert to any static lighting gels; all color changes must originate from the programmable LED and polarizer system.",
     "Avoid any post‑production depth compositing; depth cues must be generated in‑camera via the fog injector and focus rig.",
     "Never use manual focus pulls that are not linked to the AI predictive system."
   ],
-  "latest_upgrade_note": "AI‑driven predictive focus and hyperspectral mist control now deliver ultra‑fine, organically shifting atmospheric texture directly in‑camera.",
-  "updated_at": "2026-11-25T13:41:10.085627+00:00"
+  "latest_upgrade_note": "The new volumetric light‑field projector adds programmable, in‑camera light lattices within hyperspectral mist, delivering unprecedented atmospheric texture and depth.",
+  "updated_at": "2026-11-26T01:36:57.970806+00:00"
 }

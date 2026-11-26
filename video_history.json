@@ -21,7 +21,7 @@
       "likes": 0,
       "comments": 0,
       "score": 1.0,
-      "last_checked": "2026-11-25T13:33:05.335768+00:00"
+      "last_checked": "2026-11-26T01:30:14.260718+00:00"
     },
     {
       "video_id": "T_I-ewbpc6I",
@@ -44,7 +44,7 @@
       "likes": 2,
       "comments": 0,
       "score": 161.33,
-      "last_checked": "2026-11-25T13:33:05.335768+00:00"
+      "last_checked": "2026-11-26T01:30:14.260718+00:00"
     },
     {
       "video_id": "E4fdIeblvuk",
@@ -63,11 +63,11 @@
         "video": 9.11
       },
       "metrics_status": "api_ok",
-      "views": 403,
+      "views": 405,
       "likes": 29,
       "comments": 2,
-      "score": 1066.73,
-      "last_checked": "2026-11-25T13:33:05.335768+00:00"
+      "score": 1067.9,
+      "last_checked": "2026-11-26T01:30:14.260718+00:00"
     },
     {
       "video_id": "P9zSM15ipDQ",
@@ -86,11 +86,11 @@
         "video": 9.09
       },
       "metrics_status": "api_ok",
-      "views": 270,
+      "views": 278,
       "likes": 13,
       "comments": 0,
-      "score": 561.3,
-      "last_checked": "2026-11-25T13:33:05.335768+00:00"
+      "score": 566.53,
+      "last_checked": "2026-11-26T01:30:14.260718+00:00"
     },
     {
       "video_id": "rb1LtiPUaPs",
@@ -109,11 +109,11 @@
         "video": 8.99
       },
       "metrics_status": "api_ok",
-      "views": 16,
+      "views": 17,
       "likes": 2,
       "comments": 0,
-      "score": 206.0,
-      "last_checked": "2026-11-25T13:33:05.335768+00:00"
+      "score": 207.0,
+      "last_checked": "2026-11-26T01:30:14.260718+00:00"
     },
     {
       "video_id": "FbE82oiE0Do",
@@ -136,7 +136,7 @@
       "likes": 0,
       "comments": 0,
       "score": 11.0,
-      "last_checked": "2026-11-25T13:33:05.335768+00:00"
+      "last_checked": "2026-11-26T01:30:14.260718+00:00"
     },
     {
       "video_id": "QTHwivhxH90",
@@ -148,6 +148,29 @@
       "uploaded_at": "2026-11-25T13:41:18.013935+00:00",
       "privacy_status": "private",
       "processing_status": "smart_scheduled (Default prime slot 20:00 IST (collecting baseline views))",
+      "manager_scores": {
+        "script": 8.9,
+        "scenes": 9.1,
+        "audio": 9.5,
+        "video": 8.99
+      },
+      "metrics_status": "api_ok",
+      "views": 9,
+      "likes": 1,
+      "comments": 0,
+      "score": 104.0,
+      "last_checked": "2026-11-26T01:30:14.260718+00:00"
+    },
+    {
+      "video_id": "WnWlUDsEcHk",
+      "url": "https://www.youtube.com/shorts/WnWlUDsEcHk",
+      "topic": "real_survival_miracles",
+      "title": "77-Year-Old Hiker Survives 8 Days Lost in Snow #Shorts",
+      "video_type": "real_survival_miracles",
+      "hook_style": "impossible_number",
+      "uploaded_at": "2026-11-26T01:37:02.521297+00:00",
+      "privacy_status": "private",
+      "processing_status": "smart_scheduled (Default prime slot 07:30 IST (collecting baseline views))",
       "manager_scores": {
         "script": 8.9,
         "scenes": 9.1,
