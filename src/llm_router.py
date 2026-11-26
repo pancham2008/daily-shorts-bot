@@ -35,7 +35,7 @@ def _extract_json(raw: str) -> dict[str, Any]:
 
 def _call_gemini_rest(api_key: str, system_prompt: str, user_prompt: str, temperature: float, max_tokens: int) -> dict[str, Any]:
     last_err = None
-    for model in ("gemini-2.5-flash", "gemini-2.5-pro"):
+    for model in ("gemini-3.8-flash", "gemini-2.5-flash", "gemini-2.5-pro"):
         url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={api_key}"
         payload = json.dumps(
             {
@@ -58,7 +58,7 @@ def _call_gemini_rest(api_key: str, system_prompt: str, user_prompt: str, temper
                     return _extract_json(txt)
             except urllib.error.HTTPError as err:
                 last_err = f"HTTP {err.code}"
-                if err.code in (429, 402, 403):
+                if err.code in (404, 429, 402, 403):
                     logger.warning("[Gemini:%s] quota/auth (%s) — trying next...", model, last_err)
                     break
             except Exception as exc:
