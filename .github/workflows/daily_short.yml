@@ -2,10 +2,8 @@ name: Daily 2 Zero-Cost PanchamDocs Cinema Shorts (Auto-Healing)
 
 on:
   schedule:
-    # SHORT #1 (Morning Slot): 00:15 UTC = 5:45 AM IST (after Cloudflare 5:30 AM reset) -> Unlisted 12m -> Public ~6:00 AM IST
-    - cron: "15 0 * * *"
-    # SHORT #2 (Evening Slot): 12:15 UTC = 5:45 PM IST (USA Morning Prime) -> Unlisted 12m -> Public ~6:00 PM IST
-    - cron: "15 12 * * *"
+    # 1 Short/day (New-Channel Anti-Throttle Mode): 12:45 UTC = 6:15 PM IST -> Unlisted 12m -> Public ~6:32 PM IST (13:00 UTC winning slot!)
+    - cron: "45 12 * * *"
   workflow_dispatch:
     inputs:
       dry_run:
