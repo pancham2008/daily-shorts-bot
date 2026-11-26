@@ -211,10 +211,11 @@ def upload_short(
     youtube = get_authenticated_service()
     target_privacy = str(privacy_status or "public").strip().lower()
 
-    # Smart Auto-Timing Agent picks optimal IST publishAt during Morning/Evening windows!
+    # Proven Shorts-feed seeding mode: always upload UNLISTED (12m HD check + instant Telegram preview) -> PUBLIC!
+    # (Optional: set USE_PUBLISH_AT=true in env to re-enable private->publishAt scheduling later)
     publish_at_iso: str | None = None
-    timing_reason = "manual_run"
-    if target_privacy == "public" and schedule_ist_hour is not None:
+    timing_reason = "unlisted_12m_to_public"
+    if os.environ.get("USE_PUBLISH_AT", "false").strip().lower() == "true" and target_privacy == "public" and schedule_ist_hour is not None:
         publish_at_iso, timing_reason = choose_smart_publish_at_ist(history=history)
 
     use_delayed_publish = target_privacy == "public" and not publish_at_iso and unlisted_wait_minutes > 0
