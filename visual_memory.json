@@ -1,14 +1,15 @@
 {
-  "generation": 9,
+  "generation": 10,
   "master_visual_rules": [
-    "Integrate a dual‑layer adaptive polarizer stack synced to the hyperspectral sensor, allowing on‑the‑fly spectral slicing of mist hues for real‑time color gradients without post‑processing.",
-    "Deploy a micro‑fluidic fog injector array with programmable droplet density gradients, enabling seamless transitions from whisper‑thin vapor to thick, particulate ash while preserving edge sharpness.",
-    "Utilize AI‑driven volumetric lattice modulation that maps audio tempo to wavelength‑specific light‑field patterns, sculpting mist silhouettes that pulse in perfect rhythm with the score."
+    "Integrate a synchronized anamorphic lens array with variable squeeze ratios to stretch mist textures across the frame, enhancing depth while preserving natural perspective.",
+    "Employ a real‑time holographic light‑field projector that casts wavelength‑tuned ribbons through the fog, allowing the mist to refract and diffract light organically with the score.",
+    "Activate a closed‑loop AI‑driven aperture modulation that dynamically narrows or widens the iris in response to fog density, sharpening edge definition during dense vapor transitions."
   ],
   "visual_avoid_rules": [
-    "Do not introduce any external CGI elements; all depth and texture must be generated in‑camera.",
-    "Avoid static camera rigs; every shot must incorporate motion‑compensated gimbal stabilization linked to the AI focus system."
+    "No post‑production color grading; all hue shifts must originate from in‑camera polarizer modulation.",
+    "Do not use any fixed tripod mounts; every frame must retain motion‑compensated gimbal dynamics.",
+    "Avoid over‑exposure of fog particles; maintain a balanced exposure curve to keep particulate detail visible."
   ],
-  "latest_upgrade_note": "The adaptive polarizer stack combined with micro‑fluidic fog injectors creates hyper‑realistic, dynamically shifting mist that breathes life into every frame.",
-  "updated_at": "2026-11-26T14:07:11.120331+00:00"
+  "latest_upgrade_note": "The variable anamorphic squeeze and holographic light‑field projection now sculpt mist with cinematic depth and dynamic chromatic ribbons, pushing atmospheric realism to a new tier.",
+  "updated_at": "2026-11-27T03:41:46.609568+00:00"
 }
