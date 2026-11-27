@@ -1,14 +1,14 @@
 {
-  "updated_at": "2026-11-27T03:35:05.930226+00:00",
-  "total_videos": 9,
-  "measured_videos": 9,
-  "total_views": 829,
+  "updated_at": "2026-11-27T13:59:13.319904+00:00",
+  "total_videos": 10,
+  "measured_videos": 10,
+  "total_views": 831,
   "total_likes": 48,
   "total_comments": 2,
-  "best_video_type": "real_survival_miracles",
-  "today_video_type": "real_survival_miracles",
+  "best_video_type": "historical_mysteries_treasures",
+  "today_video_type": "historical_mysteries_treasures",
   "best_hook_style": "unsolved_question",
-  "today_hook_style": "impossible_number",
+  "today_hook_style": "moment_of_crisis",
   "latest_ai_critique": "",
   "next_experiment": "Test ticking-clock opening hook vs moment-of-crisis hook on real_survival_miracles.",
   "top_performing": [
@@ -33,10 +33,10 @@
     {
       "topic": "fbi_psychology_power",
       "video_type": "fbi_psychology_power",
-      "views": 40,
+      "views": 41,
       "likes": 2,
       "comments": 0,
-      "score": 170.0,
+      "score": 168.56,
       "metrics_status": "api_ok"
     }
   ]

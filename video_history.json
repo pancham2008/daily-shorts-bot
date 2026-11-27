@@ -21,7 +21,7 @@
       "likes": 0,
       "comments": 0,
       "score": 1.0,
-      "last_checked": "2026-11-27T03:35:05.930226+00:00"
+      "last_checked": "2026-11-27T13:59:13.319904+00:00"
     },
     {
       "video_id": "T_I-ewbpc6I",
@@ -44,7 +44,7 @@
       "likes": 2,
       "comments": 0,
       "score": 160.63,
-      "last_checked": "2026-11-27T03:35:05.930226+00:00"
+      "last_checked": "2026-11-27T13:59:13.319904+00:00"
     },
     {
       "video_id": "E4fdIeblvuk",
@@ -67,7 +67,7 @@
       "likes": 29,
       "comments": 2,
       "score": 1067.9,
-      "last_checked": "2026-11-27T03:35:05.930226+00:00"
+      "last_checked": "2026-11-27T13:59:13.319904+00:00"
     },
     {
       "video_id": "P9zSM15ipDQ",
@@ -90,7 +90,7 @@
       "likes": 13,
       "comments": 0,
       "score": 569.2,
-      "last_checked": "2026-11-27T03:35:05.930226+00:00"
+      "last_checked": "2026-11-27T13:59:13.319904+00:00"
     },
     {
       "video_id": "rb1LtiPUaPs",
@@ -109,11 +109,11 @@
         "video": 8.99
       },
       "metrics_status": "api_ok",
-      "views": 40,
+      "views": 41,
       "likes": 2,
       "comments": 0,
-      "score": 170.0,
-      "last_checked": "2026-11-27T03:35:05.930226+00:00"
+      "score": 168.56,
+      "last_checked": "2026-11-27T13:59:13.319904+00:00"
     },
     {
       "video_id": "FbE82oiE0Do",
@@ -136,7 +136,7 @@
       "likes": 0,
       "comments": 0,
       "score": 11.0,
-      "last_checked": "2026-11-27T03:35:05.930226+00:00"
+      "last_checked": "2026-11-27T13:59:13.319904+00:00"
     },
     {
       "video_id": "QTHwivhxH90",
@@ -155,11 +155,11 @@
         "video": 8.99
       },
       "metrics_status": "api_ok",
-      "views": 14,
+      "views": 15,
       "likes": 1,
       "comments": 0,
-      "score": 109.0,
-      "last_checked": "2026-11-27T03:35:05.930226+00:00"
+      "score": 110.0,
+      "last_checked": "2026-11-27T13:59:13.319904+00:00"
     },
     {
       "video_id": "WnWlUDsEcHk",
@@ -182,7 +182,7 @@
       "likes": 0,
       "comments": 0,
       "score": 8.0,
-      "last_checked": "2026-11-27T03:35:05.930226+00:00"
+      "last_checked": "2026-11-27T13:59:13.319904+00:00"
     },
     {
       "video_id": "WtX1jXAdMEc",
@@ -205,7 +205,7 @@
       "likes": 1,
       "comments": 0,
       "score": 114.0,
-      "last_checked": "2026-11-27T03:35:05.930226+00:00"
+      "last_checked": "2026-11-27T13:59:13.319904+00:00"
     },
     {
       "video_id": "DZy1Wu-0nrU",
@@ -215,6 +215,29 @@
       "video_type": "real_survival_miracles",
       "hook_style": "impossible_number",
       "uploaded_at": "2026-11-27T03:53:51.845004+00:00",
+      "privacy_status": "public",
+      "processing_status": "upload=processed, processing=succeeded",
+      "manager_scores": {
+        "script": 8.9,
+        "scenes": 9.1,
+        "audio": 9.5,
+        "video": 8.99
+      },
+      "metrics_status": "api_ok",
+      "views": 0,
+      "likes": 0,
+      "comments": 0,
+      "score": 0.0,
+      "last_checked": "2026-11-27T13:59:13.319904+00:00"
+    },
+    {
+      "video_id": "wLsT5OSy2VI",
+      "url": "https://www.youtube.com/shorts/wLsT5OSy2VI",
+      "topic": "historical_mysteries_treasures",
+      "title": "The $30M Gold Lost on SS Central America #Shorts",
+      "video_type": "historical_mysteries_treasures",
+      "hook_style": "moment_of_crisis",
+      "uploaded_at": "2026-11-27T14:23:53.057616+00:00",
       "privacy_status": "public",
       "processing_status": "upload=processed, processing=succeeded",
       "manager_scores": {
