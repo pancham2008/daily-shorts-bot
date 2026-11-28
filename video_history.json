@@ -17,11 +17,11 @@
       "privacy_status": "public",
       "processing_status": "upload=processed, processing=succeeded",
       "metrics_status": "api_ok",
-      "views": 1,
+      "views": 2,
       "likes": 0,
       "comments": 0,
-      "score": 1.0,
-      "last_checked": "2026-11-27T13:59:13.319904+00:00"
+      "score": 2.0,
+      "last_checked": "2026-11-28T13:47:50.790363+00:00"
     },
     {
       "video_id": "T_I-ewbpc6I",
@@ -40,11 +40,11 @@
         "video": 9.08
       },
       "metrics_status": "api_ok",
-      "views": 49,
+      "views": 50,
       "likes": 2,
       "comments": 0,
-      "score": 160.63,
-      "last_checked": "2026-11-27T13:59:13.319904+00:00"
+      "score": 160.0,
+      "last_checked": "2026-11-28T13:47:50.790363+00:00"
     },
     {
       "video_id": "E4fdIeblvuk",
@@ -63,11 +63,11 @@
         "video": 9.11
       },
       "metrics_status": "api_ok",
-      "views": 405,
-      "likes": 29,
+      "views": 407,
+      "likes": 30,
       "comments": 2,
-      "score": 1067.9,
-      "last_checked": "2026-11-27T13:59:13.319904+00:00"
+      "score": 1088.99,
+      "last_checked": "2026-11-28T13:47:50.790363+00:00"
     },
     {
       "video_id": "P9zSM15ipDQ",
@@ -90,7 +90,7 @@
       "likes": 13,
       "comments": 0,
       "score": 569.2,
-      "last_checked": "2026-11-27T13:59:13.319904+00:00"
+      "last_checked": "2026-11-28T13:47:50.790363+00:00"
     },
     {
       "video_id": "rb1LtiPUaPs",
@@ -113,7 +113,7 @@
       "likes": 2,
       "comments": 0,
       "score": 168.56,
-      "last_checked": "2026-11-27T13:59:13.319904+00:00"
+      "last_checked": "2026-11-28T13:47:50.790363+00:00"
     },
     {
       "video_id": "FbE82oiE0Do",
@@ -136,7 +136,7 @@
       "likes": 0,
       "comments": 0,
       "score": 11.0,
-      "last_checked": "2026-11-27T13:59:13.319904+00:00"
+      "last_checked": "2026-11-28T13:47:50.790363+00:00"
     },
     {
       "video_id": "QTHwivhxH90",
@@ -155,11 +155,11 @@
         "video": 8.99
       },
       "metrics_status": "api_ok",
-      "views": 15,
+      "views": 17,
       "likes": 1,
       "comments": 0,
-      "score": 110.0,
-      "last_checked": "2026-11-27T13:59:13.319904+00:00"
+      "score": 112.0,
+      "last_checked": "2026-11-28T13:47:50.790363+00:00"
     },
     {
       "video_id": "WnWlUDsEcHk",
@@ -182,7 +182,7 @@
       "likes": 0,
       "comments": 0,
       "score": 8.0,
-      "last_checked": "2026-11-27T13:59:13.319904+00:00"
+      "last_checked": "2026-11-28T13:47:50.790363+00:00"
     },
     {
       "video_id": "WtX1jXAdMEc",
@@ -201,11 +201,11 @@
         "video": 8.99
       },
       "metrics_status": "api_ok",
-      "views": 19,
+      "views": 20,
       "likes": 1,
       "comments": 0,
-      "score": 114.0,
-      "last_checked": "2026-11-27T13:59:13.319904+00:00"
+      "score": 115.0,
+      "last_checked": "2026-11-28T13:47:50.790363+00:00"
     },
     {
       "video_id": "DZy1Wu-0nrU",
@@ -228,7 +228,7 @@
       "likes": 0,
       "comments": 0,
       "score": 0.0,
-      "last_checked": "2026-11-27T13:59:13.319904+00:00"
+      "last_checked": "2026-11-28T13:47:50.790363+00:00"
     },
     {
       "video_id": "wLsT5OSy2VI",
@@ -238,6 +238,29 @@
       "video_type": "historical_mysteries_treasures",
       "hook_style": "moment_of_crisis",
       "uploaded_at": "2026-11-27T14:23:53.057616+00:00",
+      "privacy_status": "public",
+      "processing_status": "upload=processed, processing=succeeded",
+      "manager_scores": {
+        "script": 8.9,
+        "scenes": 9.1,
+        "audio": 9.5,
+        "video": 8.99
+      },
+      "metrics_status": "api_ok",
+      "views": 33,
+      "likes": 2,
+      "comments": 0,
+      "score": 184.21,
+      "last_checked": "2026-11-28T13:47:50.790363+00:00"
+    },
+    {
+      "video_id": "IWKTU2ezrMg",
+      "url": "https://www.youtube.com/shorts/IWKTU2ezrMg",
+      "topic": "real_survival_miracles",
+      "title": "Hudson River Miracle: 3‑Minute Crash Defying Physics #Shorts",
+      "video_type": "real_survival_miracles",
+      "hook_style": "unsolved_question",
+      "uploaded_at": "2026-11-28T14:09:42.536992+00:00",
       "privacy_status": "public",
       "processing_status": "upload=processed, processing=succeeded",
       "manager_scores": {
