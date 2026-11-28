@@ -26,11 +26,28 @@ from src.stage_managers import (
     review_final_video_stage,
     review_scenes_stage,
 )
-from src.upload_youtube import upload_short
+from src.upload_youtube import get_authenticated_service, upload_short
+from src.viral_growth_agent import optimize_viral_triggers
 from src.utils import atomic_write_json, cleanup_temp_outputs, get_logger, safe_read_json
 from src.visual_evolution_agents import enhance_scenes_with_visual_agents, evolve_visual_memory_after_run
 
 logger = get_logger("main")
+
+
+
+
+def _post_first_engagement_comment(video_id: str, comment_text: str) -> None:
+    if not video_id or not comment_text.strip():
+        return
+    try:
+        yt = get_authenticated_service()
+        yt.commentThreads().insert(
+            part="snippet",
+            body={"snippet": {"videoId": video_id, "topLevelComment": {"snippet": {"textOriginal": comment_text.strip()}}}},
+        ).execute()
+        logger.info("Posted first engagement comment on %s", video_id)
+    except Exception as exc:
+        logger.warning("First comment skipped: %s", exc)
 
 
 def main() -> None:
@@ -133,6 +150,18 @@ def main() -> None:
                 analytics_feedback=combined_feedback,
                 trending_context=trending_context,
             )
+
+            # Pre-render duplicate check: if topic/title already exists in history or used_topics, auto-regenerate fresh topic!
+            past_keys = {str(x).strip().lower() for x in used_topics} | {
+                str(v.get("topic", "")).strip().lower() for v in live_hist[-40:]
+            } | {str(v.get("title", "")).strip().lower() for v in live_hist[-40:]}
+            if (
+                str(meta.get("topic", "")).strip().lower() in past_keys
+                or str(meta.get("title", "")).strip().lower() in past_keys
+            ) and attempt < max_attempts:
+                logger.warning("Duplicate topic/title '%s' caught BEFORE render — auto-regenerating fresh topic!", meta.get("title"))
+                manager_feedback = f"DUPLICATE REJECTED: NEVER reuse '{meta.get('topic')}' or '{meta.get('title')}'. Pick a 100% brand-new untold documentary story!"
+                continue
 
             logger.info("[3a/7] Running Dedicated Agent 1 (Flaw Hunter) -> Agent 2 (Flaw Fixer)...")
             hf_report = run_flaw_hunter_and_fixer_loop(meta, min_score=min_score, max_rounds=1)
@@ -285,6 +314,10 @@ def main() -> None:
             history=history,
             topic=approved_meta["topic"],
         )
+        pin_txt = str(approved_meta.get("pinned_comment", "")).strip()
+        if not pin_txt:
+            pin_txt = optimize_viral_triggers("documentary", approved_meta["title"], approved_meta["hook_headline"], approved_meta["script"]).get("pinned_comment", "")
+        _post_first_engagement_comment(str(result.get("video_id", "")), pin_txt)
         save_used_topic(used_topics_path, approved_meta["topic"])
 
         history.append(
