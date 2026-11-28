@@ -68,19 +68,22 @@ Language: {language}
 Previously covered topics (NEVER repeat):
 {avoid_block}
 
-MANDATORY CINEMA STORYTELLING RULES:
-1. INSTANT 2-SECOND VISCERAL HOOK with exact clock time, date, number, or life-or-death stake. NEVER say "Hey guys", "Welcome back", or "Imagine".
-2. HYPER-SPECIFIC REAL DOCUMENTED FACTS: weave in exact year/date, city/facility, real names/roles, and exact physical mechanism.
-3. NON-STOP ESCALATING TENSION & TWIST every 2 sentences.
-4. ENGAGING COMMENT-BAIT ENDING + SUBSCRIBE CTA: End with a fresh, thought-provoking question about THIS exact story that forces viewers to comment their opinion + subscribe (e.g., "Would you have trusted your gut or taken the risk? Tell me in the comments and subscribe for more untold true stories." — vary the wording every video, lowercase natural speech, NO ALL-CAPS YES/NO).
-5. STRICT LENGTH: 165-198 spoken words ONLY. NO em-dashes (—), en-dashes (–), semicolons, brackets, or emojis.
-6. "description": 2 gripping sentences + comment question + 12-15 hashtags.
-7. "tags": 12-15 high-search YouTube keyword tags (no #).
-8. "location_stamp": 2-4 word stamp (e.g. "BOSTON • 1990").
-9. "hook_headline": max 7 words matching this exact story.
+MANDATORY KALLAWAY SHORT-FORM + 9-SKILL DOCUMENTARY RULES:
+1. FOUR S's HOOK (Sentence 1 — Subject, Stakes, Simple, Superclear): Instant 2-second visceral hook with exact date, clock time, number, or life-or-death stake. NEVER say "Hey guys", "Welcome back", or "Imagine".
+2. LOCK-IN ZONE (Sentences 2-3): Immediately build proof, contrast common belief, or double down on the stake so viewers think "I have to hear how this ends."
+3. BODY BLOCK 1 (Dopamine Hit #1): Hyper-specific real documented facts — exact year, city/facility, real names/roles, and physical mechanism.
+4. 20-25 SECOND REHOOK (Attention Reset): Mid-way through the script, insert 1 clean contrast/curiosity pivot sentence (e.g. "That mistake alone should have ended it, but what happened forty minutes later was unthinkable.") to reset attention.
+5. BODY BLOCK 2 (Dopamine Hit #2): Deliver the second jaw-dropping twist or hidden resolution.
+6. DIRECT 1-LINE CTA (NO slow closing summary): Jump straight into a fresh, effortless topic-specific question (easy yes/no or 1-word answer) + natural subscribe trigger (lowercase natural speech, NO ALL-CAPS).
+7. STRICT LENGTH: 165-198 spoken words ONLY. Simple everyday words, clear sentence-to-sentence logic. NO em-dashes (—), en-dashes (–), semicolons, brackets, or emojis.
+8. CAPTIONS THAT CONVERT ("description"): Add 1 bonus documented fact NOT spoken in the video + engaging question + 12-15 hashtags.
+9. "pinned_comment": 1 short, high-engagement question comment (with 1 emoji) to post immediately after upload.
+10. "tags": 12-15 high-search YouTube keyword tags (no #).
+11. "location_stamp": 2-4 word stamp (e.g. "BOSTON • 1990").
+12. "hook_headline": max 7 words matching this exact story.
 
 Return ONLY valid JSON with keys:
-"topic", "title", "hook_headline", "location_stamp", "script", "description", "tags"
+"topic", "title", "hook_headline", "location_stamp", "script", "description", "pinned_comment", "tags"
 """
 
     data = call_llm_json(
