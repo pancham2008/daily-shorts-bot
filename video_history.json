@@ -17,11 +17,11 @@
       "privacy_status": "public",
       "processing_status": "upload=processed, processing=succeeded",
       "metrics_status": "api_ok",
-      "views": 2,
+      "views": 1,
       "likes": 0,
       "comments": 0,
-      "score": 2.0,
-      "last_checked": "2026-11-28T13:47:50.790363+00:00"
+      "score": 1.0,
+      "last_checked": "2026-11-29T13:48:35.755878+00:00"
     },
     {
       "video_id": "T_I-ewbpc6I",
@@ -44,7 +44,7 @@
       "likes": 2,
       "comments": 0,
       "score": 160.0,
-      "last_checked": "2026-11-28T13:47:50.790363+00:00"
+      "last_checked": "2026-11-29T13:48:35.755878+00:00"
     },
     {
       "video_id": "E4fdIeblvuk",
@@ -67,7 +67,7 @@
       "likes": 30,
       "comments": 2,
       "score": 1088.99,
-      "last_checked": "2026-11-28T13:47:50.790363+00:00"
+      "last_checked": "2026-11-29T13:48:35.755878+00:00"
     },
     {
       "video_id": "P9zSM15ipDQ",
@@ -90,7 +90,7 @@
       "likes": 13,
       "comments": 0,
       "score": 569.2,
-      "last_checked": "2026-11-28T13:47:50.790363+00:00"
+      "last_checked": "2026-11-29T13:48:35.755878+00:00"
     },
     {
       "video_id": "rb1LtiPUaPs",
@@ -113,7 +113,7 @@
       "likes": 2,
       "comments": 0,
       "score": 168.56,
-      "last_checked": "2026-11-28T13:47:50.790363+00:00"
+      "last_checked": "2026-11-29T13:48:35.755878+00:00"
     },
     {
       "video_id": "FbE82oiE0Do",
@@ -136,7 +136,7 @@
       "likes": 0,
       "comments": 0,
       "score": 11.0,
-      "last_checked": "2026-11-28T13:47:50.790363+00:00"
+      "last_checked": "2026-11-29T13:48:35.755878+00:00"
     },
     {
       "video_id": "QTHwivhxH90",
@@ -155,11 +155,11 @@
         "video": 8.99
       },
       "metrics_status": "api_ok",
-      "views": 17,
+      "views": 18,
       "likes": 1,
       "comments": 0,
-      "score": 112.0,
-      "last_checked": "2026-11-28T13:47:50.790363+00:00"
+      "score": 113.0,
+      "last_checked": "2026-11-29T13:48:35.755878+00:00"
     },
     {
       "video_id": "WnWlUDsEcHk",
@@ -182,7 +182,7 @@
       "likes": 0,
       "comments": 0,
       "score": 8.0,
-      "last_checked": "2026-11-28T13:47:50.790363+00:00"
+      "last_checked": "2026-11-29T13:48:35.755878+00:00"
     },
     {
       "video_id": "WtX1jXAdMEc",
@@ -205,7 +205,7 @@
       "likes": 1,
       "comments": 0,
       "score": 115.0,
-      "last_checked": "2026-11-28T13:47:50.790363+00:00"
+      "last_checked": "2026-11-29T13:48:35.755878+00:00"
     },
     {
       "video_id": "DZy1Wu-0nrU",
@@ -228,7 +228,7 @@
       "likes": 0,
       "comments": 0,
       "score": 0.0,
-      "last_checked": "2026-11-28T13:47:50.790363+00:00"
+      "last_checked": "2026-11-29T13:48:35.755878+00:00"
     },
     {
       "video_id": "wLsT5OSy2VI",
@@ -251,7 +251,7 @@
       "likes": 2,
       "comments": 0,
       "score": 184.21,
-      "last_checked": "2026-11-28T13:47:50.790363+00:00"
+      "last_checked": "2026-11-29T13:48:35.755878+00:00"
     },
     {
       "video_id": "IWKTU2ezrMg",
@@ -261,6 +261,29 @@
       "video_type": "real_survival_miracles",
       "hook_style": "unsolved_question",
       "uploaded_at": "2026-11-28T14:09:42.536992+00:00",
+      "privacy_status": "public",
+      "processing_status": "upload=processed, processing=succeeded",
+      "manager_scores": {
+        "script": 8.9,
+        "scenes": 9.1,
+        "audio": 9.5,
+        "video": 8.99
+      },
+      "metrics_status": "api_ok",
+      "views": 101,
+      "likes": 7,
+      "comments": 1,
+      "score": 424.12,
+      "last_checked": "2026-11-29T13:48:35.755878+00:00"
+    },
+    {
+      "video_id": "KclbDGWFCbg",
+      "url": "https://www.youtube.com/shorts/KclbDGWFCbg",
+      "topic": "real_survival_miracles",
+      "title": "77‑Year‑Old Hiker Survives 8 Days Lost in Blue Ridge #Shorts",
+      "video_type": "real_survival_miracles",
+      "hook_style": "unsolved_question",
+      "uploaded_at": "2026-11-29T14:08:59.715123+00:00",
       "privacy_status": "public",
       "processing_status": "upload=processed, processing=succeeded",
       "manager_scores": {

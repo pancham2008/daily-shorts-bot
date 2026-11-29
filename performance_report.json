@@ -1,10 +1,10 @@
 {
-  "updated_at": "2026-11-28T13:47:50.790363+00:00",
-  "total_videos": 11,
-  "measured_videos": 11,
-  "total_views": 871,
-  "total_likes": 51,
-  "total_comments": 2,
+  "updated_at": "2026-11-29T13:48:35.755878+00:00",
+  "total_videos": 12,
+  "measured_videos": 12,
+  "total_views": 972,
+  "total_likes": 58,
+  "total_comments": 3,
   "best_video_type": "real_survival_miracles",
   "today_video_type": "real_survival_miracles",
   "best_hook_style": "unsolved_question",
@@ -31,12 +31,12 @@
       "metrics_status": "api_ok"
     },
     {
-      "topic": "historical_mysteries_treasures",
-      "video_type": "historical_mysteries_treasures",
-      "views": 33,
-      "likes": 2,
-      "comments": 0,
-      "score": 184.21,
+      "topic": "real_survival_miracles",
+      "video_type": "real_survival_miracles",
+      "views": 101,
+      "likes": 7,
+      "comments": 1,
+      "score": 424.12,
       "metrics_status": "api_ok"
     }
   ]
