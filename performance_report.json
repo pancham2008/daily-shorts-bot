@@ -1,12 +1,12 @@
 {
-  "updated_at": "2026-11-29T13:48:35.755878+00:00",
-  "total_videos": 12,
-  "measured_videos": 12,
-  "total_views": 972,
-  "total_likes": 58,
-  "total_comments": 3,
+  "updated_at": "2026-11-30T14:03:03.536578+00:00",
+  "total_videos": 13,
+  "measured_videos": 13,
+  "total_views": 1011,
+  "total_likes": 62,
+  "total_comments": 4,
   "best_video_type": "real_survival_miracles",
-  "today_video_type": "real_survival_miracles",
+  "today_video_type": "fbi_psychology_power",
   "best_hook_style": "unsolved_question",
   "today_hook_style": "unsolved_question",
   "latest_ai_critique": "",
@@ -33,10 +33,10 @@
     {
       "topic": "real_survival_miracles",
       "video_type": "real_survival_miracles",
-      "views": 101,
-      "likes": 7,
+      "views": 35,
+      "likes": 4,
       "comments": 1,
-      "score": 424.12,
+      "score": 496.43,
       "metrics_status": "api_ok"
     }
   ]

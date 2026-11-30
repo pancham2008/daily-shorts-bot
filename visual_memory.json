@@ -1,14 +1,14 @@
 {
-  "generation": 13,
+  "generation": 14,
   "master_visual_rules": [
-    "Integrate a multi‑layered volumetric fog lattice that samples ambient acoustic resonance in real time, driving sub‑pixel vortex cascades that sculpt the mist into breathing, fractal filaments synced to narrative cadence.",
-    "Deploy a quantum‑dot holographic diffuser on the gimbal to split each photon into a controllable spectral band, allowing mist ribbons to emit programmable iridescent sheens that shift with temperature‑derived hue maps.",
-    "Apply a dynamic micro‑depth‑field engine that continuously refines edge definition of fog strands at nanometer precision during orbital sweeps, preserving filament crispness while automatically throttling exposure to stay within HDR limits."
+    "Introduce a real‑time acoustic‑phase lattice mapper that converts multi‑band audio frequencies into 3‑D vector fields, causing fog filaments to twist into helices that pulse in sync with dialogue intensity, adding narrative‑driven volumetric choreography.",
+    "Layer a photon‑spin polarization filter on the holographic diffuser to modulate iridescence based on viewer eye‑tracking data, ensuring the mist ribbons subtly shift hue toward the focal point of audience attention for immersive storytelling.",
+    "Implement a sub‑nanometer turbulence micro‑simulation that injects stochastic eddies into fog strands during camera accelerations, preserving edge crispness while creating hyper‑realistic micro‑foam that reacts to gimbal inertia."
   ],
   "visual_avoid_rules": [
-    "No introduction of any physical light emitters (LEDs, sparks, fire) that would break the exclusive holographic illumination model.",
-    "Prohibit any global color‑grading LUTs that override the temperature‑driven spectral output of the holographic ribbons."
+    "Do not employ any conventional light sources such as LEDs, sparks, or fire that could conflict with the holographic illumination paradigm.",
+    "Avoid post‑production global LUTs that would override the dynamic temperature‑driven spectral mapping of the quantum‑dot ribbons."
   ],
-  "latest_upgrade_note": "Real‑time sound‑reactive vortex fog and quantum‑dot spectral diffusion now render mist with hyper‑fine texture and living color dynamics for tomorrow’s FLUX.1‑schnell.",
-  "updated_at": "2026-11-29T13:56:53.455975+00:00"
+  "latest_upgrade_note": "Added acoustic‑phase lattice fog choreography and eye‑tracked iridescence for ultra‑responsive, hyper‑textured atmospheric depth.",
+  "updated_at": "2026-11-30T14:13:09.264648+00:00"
 }
