@@ -1,14 +1,15 @@
 {
-  "generation": 14,
+  "generation": 15,
   "master_visual_rules": [
-    "Introduce a real‑time acoustic‑phase lattice mapper that converts multi‑band audio frequencies into 3‑D vector fields, causing fog filaments to twist into helices that pulse in sync with dialogue intensity, adding narrative‑driven volumetric choreography.",
-    "Layer a photon‑spin polarization filter on the holographic diffuser to modulate iridescence based on viewer eye‑tracking data, ensuring the mist ribbons subtly shift hue toward the focal point of audience attention for immersive storytelling.",
-    "Implement a sub‑nanometer turbulence micro‑simulation that injects stochastic eddies into fog strands during camera accelerations, preserving edge crispness while creating hyper‑realistic micro‑foam that reacts to gimbal inertia."
+    "Integrate a quantum‑entangled mist lattice that reacts to on‑set ambient temperature gradients, causing each fog filament to emit a subtle, wavelength‑shifting glow that intensifies with the protagonist's breath, adding a living‑organism texture to the atmosphere.",
+    "Deploy a real‑time volumetric ray‑marching engine synced to the acoustic‑phase lattice, allowing fog helices to refract and disperse dialogue‑driven sound waves into visible light ribbons that ripple in perfect phase with speech cadence.",
+    "Utilize a gyroscopic micro‑gimbal stabilization system that feeds inertia data into the sub‑nanometer turbulence simulation, ensuring fog micro‑foam particles maintain coherent edge definition during rapid camera moves while generating authentic kinetic spray trails."
   ],
   "visual_avoid_rules": [
-    "Do not employ any conventional light sources such as LEDs, sparks, or fire that could conflict with the holographic illumination paradigm.",
-    "Avoid post‑production global LUTs that would override the dynamic temperature‑driven spectral mapping of the quantum‑dot ribbons."
+    "Do not introduce any traditional key or fill lighting that could break the holographic illumination continuity.",
+    "Avoid static color grading; all hue shifts must be driven dynamically by eye‑tracking and acoustic data.",
+    "Prevent the use of any post‑process motion blur that would obscure the micro‑foam edge crispness."
   ],
-  "latest_upgrade_note": "Added acoustic‑phase lattice fog choreography and eye‑tracked iridescence for ultra‑responsive, hyper‑textured atmospheric depth.",
-  "updated_at": "2026-11-30T14:13:09.264648+00:00"
+  "latest_upgrade_note": "Added temperature‑responsive luminous mist and inertia‑driven turbulence to deepen atmospheric realism and synchronize visual texture with sound and movement.",
+  "updated_at": "2026-12-01T15:00:35.229274+00:00"
 }
