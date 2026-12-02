@@ -40,6 +40,31 @@ def _trim_script_words(script: str, max_words: int = 215) -> str:
     return f"{first} {' '.join(middle)} {last}".strip()
 
 
+
+def get_ceo_radar_hint() -> str:
+    """Reads Master Empire CEO v6.0 directives & 8-Niche Competitor Radar angle (crash-safe)."""
+    try:
+        import json as _json
+        from pathlib import Path as _Path
+        p = _Path("config/ceo_directives.json")
+        if not p.exists():
+            return ""
+        d = _json.loads(p.read_text(encoding="utf-8"))
+        parts: list[str] = []
+        angle = str((d.get("radar_opportunity") or {}).get("recommended_angle") or "").strip()
+        if angle:
+            parts.append(f"TRENDING NICHE DEMAND (100% original documentary story, NEVER copy): {angle}")
+        winners = [str(w) for w in (d.get("winner_hooks") or [])[-3:] if w]
+        if winners:
+            parts.append("PROVEN WINNER HOOKS TO EMULATE: " + " | ".join(winners))
+        avoids = [str(a) for a in (d.get("avoid_lessons") or [])[-3:] if a]
+        if avoids:
+            parts.append("AVOID: " + " | ".join(avoids))
+        return ("\n" + "\n".join(parts) + "\n") if parts else ""
+    except Exception:
+        return ""
+
+
 def generate_short_script(
     config: dict[str, Any],
     used_topics: list[str],
@@ -65,6 +90,7 @@ Language: {language}
 
 {analytics_feedback}
 {trend_block}
+{get_ceo_radar_hint()}
 Previously covered topics (NEVER repeat):
 {avoid_block}
 
