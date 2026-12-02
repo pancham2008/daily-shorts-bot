@@ -17,6 +17,16 @@ from typing import Any
 
 from src.utils import get_logger
 
+
+EPISODE_COLOR_MOODS = [
+    "dramatic amber and deep teal cinematic lighting, golden rim highlights",
+    "cold midnight cobalt blue and silver moonlight chiaroscuro lighting",
+    "warm sepia documentary glow with emerald shadow accents",
+    "intense crimson-orange sunset contrast with slate-blue shadows",
+    "crisp museum spotlighting with rich violet and gold atmospheric depth",
+]
+
+import random as _mood_rng
 logger = get_logger("flux_art")
 
 STYLE_SUFFIX = (
