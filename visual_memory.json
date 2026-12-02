@@ -1,15 +1,15 @@
 {
-  "generation": 15,
+  "generation": 16,
   "master_visual_rules": [
-    "Integrate a quantum‑entangled mist lattice that reacts to on‑set ambient temperature gradients, causing each fog filament to emit a subtle, wavelength‑shifting glow that intensifies with the protagonist's breath, adding a living‑organism texture to the atmosphere.",
-    "Deploy a real‑time volumetric ray‑marching engine synced to the acoustic‑phase lattice, allowing fog helices to refract and disperse dialogue‑driven sound waves into visible light ribbons that ripple in perfect phase with speech cadence.",
-    "Utilize a gyroscopic micro‑gimbal stabilization system that feeds inertia data into the sub‑nanometer turbulence simulation, ensuring fog micro‑foam particles maintain coherent edge definition during rapid camera moves while generating authentic kinetic spray trails."
+    "Introduce a photon‑density field that modulates fog particle albedo based on real‑time biometric data (heart rate, skin conductance) of the actor, causing the mist to pulse with physiological intensity and embed a subconscious emotional texture.",
+    "Synchronize the volumetric ray‑marching engine with a directional acoustic vector field derived from on‑set microphone arrays, enabling sound‑originated light ribbons to curve around obstacles and dynamically sculpt the mist geometry in three dimensions.",
+    "Implement a sub‑pixel micro‑foam displacement map driven by the gyroscopic gimbal's angular acceleration, allowing each rapid camera pivot to leave a transient, hyper‑sharp vortex trail that decays with a physically accurate turbulence diffusion curve."
   ],
   "visual_avoid_rules": [
-    "Do not introduce any traditional key or fill lighting that could break the holographic illumination continuity.",
-    "Avoid static color grading; all hue shifts must be driven dynamically by eye‑tracking and acoustic data.",
-    "Prevent the use of any post‑process motion blur that would obscure the micro‑foam edge crispness."
+    "No conventional key lighting; all illumination must arise from the mist's self‑emissive properties.",
+    "Prohibit any static LUT‑based color grading; hue shifts must remain fully procedural and data‑driven.",
+    "Disallow any frame‑level motion blur that could soften the micro‑foam edge definition."
   ],
-  "latest_upgrade_note": "Added temperature‑responsive luminous mist and inertia‑driven turbulence to deepen atmospheric realism and synchronize visual texture with sound and movement.",
-  "updated_at": "2026-12-01T15:00:35.229274+00:00"
+  "latest_upgrade_note": "Added biometric‑responsive mist pulsation and acoustic vector‑shaped light ribbons for deeper emotional immersion and spatially aware atmospheric dynamics.",
+  "updated_at": "2026-12-02T15:12:02.086638+00:00"
 }
