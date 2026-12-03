@@ -1,14 +1,20 @@
 {
-  "schema_version": "5.0.0-stage1",
-  "updated_utc": "2026-12-02T09:41:26Z",
+  "schema_version": "6.0.0-radar-bridge",
+  "updated_utc": "2026-12-03T05:46:52Z",
   "channel": "PanchamDocs",
   "confidence": 0.5,
   "confidence_reason": "very small sample (<3 videos)",
   "latest_verdict": "NORMAL",
-  "latest_views": 3,
+  "latest_views": 2,
   "avg_views": 756.0,
   "winner_hooks": [],
   "avoid_lessons": [],
+  "radar_opportunity": {
+    "niche_label": "3D Facts & Visual Explainers",
+    "recommended_angle": "Test high-curiosity angle around: how does, what happens if",
+    "top_outliers": [],
+    "originality_rule": "NEVER copy competitor script or visuals — create a 100% original angle inspired by this niche demand."
+  },
   "phase2_rules": [
     "Open with 0-2.5s Four-S curiosity hook",
     "Trigger visual punch-in at 3.0s and rehook at 20s",
