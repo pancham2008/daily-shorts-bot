@@ -1,31 +1,81 @@
-# PanchamDocs — Autonomous AI YouTube Shorts Factory (`daily-shorts-bot` v2)
+# PanchamDocs — Daily Mini-Documentary Shorts Bot
 
-A **₹0 (zero-cost)**, fully automated YouTube Shorts pipeline for **@PanchamDocs**, built to run daily at **6:00 AM IST** (`00:30 UTC`) on **GitHub Actions** and managed 100% from an Android phone (**Samsung Galaxy A17 5G**).
+![Cost](https://img.shields.io/badge/Cost-%E2%82%B90%20Free%20Stack-brightgreen)
+![Python](https://img.shields.io/badge/Python-3.11-blue)
+![Automation](https://img.shields.io/badge/GitHub%20Actions-Automated-2088FF)
+![Channel](https://img.shields.io/badge/YouTube-@PanchamDocs-FF0000)
 
-## Architecture Overview
+> **Autonomous ₹0 Netflix-Style 3D Facts & Mini-Documentary YouTube Shorts Engine**
 
-1. **Moderated Comment Manager (`src/reply_comments.py`)** — Fetches recent comments, filters spam & high-risk messages, extracts genuine viewer questions, and posts concise replies.
-2. **Self-Improving AI Manager (`src/analyze_performance.py`)** — Tracks real YouTube metrics (distinguishing unavailable metrics from `0`), applies an 80/20 winner-exploit strategy across 5 niches, triggers Viral Part-2 Shorts (`>= 2x` avg views), and evolves `strategy_memory.json`.
-3. **5-Category USA Trending RSS Engine (`src/fetch_trending.py`)** — Scores fresh USA consumer/retail/tech/travel headlines by publisher credibility, keyword relevance, and freshness while preventing duplicate topics.
-4. **Source-Grounded Script & 10-Scene Storyboard (`src/generate_script.py`)** — Uses Groq Free Tier (`openai/gpt-oss-120b` / `20b`) to write 115–140 word scripts with 2s hooks, concrete dollar figures, factual source citations, and a 10-scene 3D storyboard ending in `cta_finale`.
-5. **Neural Voiceover & Karaoke Captions (`src/generate_voice.py`)** — Free `edge-tts` American English neural voice with sentence-boundary clean word timings and dollar/keyword emphasis.
-6. **Remotion + Three.js 3D Engine (`remotion/`, `src/render_video.py`)** — Renders 1080×1920 30fps 3D WebGL Shorts on GitHub Actions CPU (`--gl=swangle`) with real 3D phone UI textures, proportional bars, contract stamp, bright 3-point + rim lighting, dynamic camera choreography, sidechain-ducked BGM with a 0.35s twist silence drop, and per-scene SFX.
-7. **Safe Delayed Publishing (`src/upload_youtube.py`)** — Validates the rendered MP4, prevents duplicate same-day uploads, uploads as **Unlisted**, waits **12 minutes** for YouTube HD processing & checks, verifies `processingStatus`, and flips to **Public**.
+Part of the **Master Empire CEO v6.0** autonomous multi-channel YouTube ecosystem — engineered to run **100% on ₹0 free-tier infrastructure** with zero manual video editing.
 
-## Required GitHub Secrets
+## Architecture & Pipeline
 
-Add these in **Repository → Settings → Secrets and variables → Actions** (see `.env.example`):
+```text
+Cloudflare Exact-Time Trigger (0s delay)
+        │
+        ▼
+  1. Read CEO v6.0 Directives & 8-Niche Competitor Radar (config/ceo_directives.json)
+        │
+        ▼
+  2. AI Script & Retention Engine (Gemini Primary → Groq Auto-Fallback)
+        │
+        ▼
+  3. Audio & Visual Synthesis (Microsoft Edge-TTS (`en-US-BrianMultilingualNeural`))
+        │
+        ▼
+  4. Automated Video Assembly & Quality Check (1080p FFmpeg / Remotion)
+        │
+        ▼
+  5. YouTube Data API v3 Upload + Telegram Preview + Auto-Memory Commit
+```
 
-- `GEMINI_API_KEY` — Your Groq Free Tier API key (`gsk_...`)
-- `YOUTUBE_CLIENT_ID` — Google Cloud OAuth 2.0 Web Client ID
-- `YOUTUBE_CLIENT_SECRET` — Google Cloud OAuth 2.0 Client Secret
-- `YOUTUBE_REFRESH_TOKEN` — Persistent OAuth Refresh Token (`youtube.force-ssl` scope, consent screen set to **In Production**)
-- `TELEGRAM_BOT_TOKEN` *(optional)* — For morning digest & failure alerts
-- `TELEGRAM_CHAT_ID` *(optional)* — Your Telegram chat ID
+## Key Features
 
-## Local Testing
+- Kallaway Four-S Hook → Lock-In Zone → 20s Rehook → Direct CTA documentary structure
+- Multi-agent Scene Director, Quality Manager & Visual Evolution memory
+- 5 dynamic per-episode color moods to prevent visual repetition
+- Gemini-first → Groq auto-fallback LLM router with zero paid APIs
+- Connected to Master Empire CEO v6.0 (`config/ceo_directives.json` + Competitor Outlier Radar)
+
+## Technical Stack (₹0 Free Tier)
+
+| Component | Implementation |
+| --- | --- |
+| **YouTube Channel** | `@PanchamDocs` |
+| **Schedule** | Daily at 6:15 PM IST (Exact-Time Cloudflare Cron Trigger) |
+| **Voice / Audio** | Microsoft Edge-TTS (`en-US-BrianMultilingualNeural`) |
+| **Visual Pipeline** | Fast-Cut 2.5D Living Photo + 5-Mood Per-Episode Color Grading + FFmpeg 1080×1920 |
+| **Compute** | GitHub Actions (`ubuntu-latest`) |
+| **Orchestration** | Master Empire CEO v6.0 + Cloudflare Cron Watchdog |
+
+## Required Repository Secrets
+
+All credentials are stored strictly in **GitHub Actions Encrypted Secrets** (never committed to code):
+
+| Secret Name | Purpose |
+| --- | --- |
+| `GEMINI_API_KEY / GROQ_API_KEY` | Primary & fallback free LLM keys |
+| `CF_ACCOUNT_ID / CF_API_TOKEN` | Cloudflare Workers AI scene generation |
+| `YOUTUBE_CLIENT_ID / SECRET / REFRESH_TOKEN` | YouTube Data API v3 OAuth 2.0 |
+| `TELEGRAM_BOT_TOKEN / TELEGRAM_CHAT_ID` | Status & preview alerts |
+
+## Running Manually or Testing Locally
 
 ```bash
+pip install -r requirements.txt
 python -m unittest discover -s tests -v
 python main.py --dry-run
 ```
+
+To run on GitHub Actions without publishing, trigger **Actions → Run workflow** with `dry_run: true`.
+
+## Security & Governance
+
+- Zero hardcoded API keys, tokens, or credentials in repository history.
+- Respects Master Empire CEO v6.0 **Emergency STOP** and **Zero-Cost ₹0 Guardrails**.
+- Automated `git pull --rebase --autostash` prevents concurrent memory commit conflicts.
+
+## License
+
+MIT License — built for autonomous, zero-cost AI media engineering.
