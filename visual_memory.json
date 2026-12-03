@@ -1,15 +1,15 @@
 {
-  "generation": 16,
+  "generation": 17,
   "master_visual_rules": [
-    "Introduce a photon‑density field that modulates fog particle albedo based on real‑time biometric data (heart rate, skin conductance) of the actor, causing the mist to pulse with physiological intensity and embed a subconscious emotional texture.",
-    "Synchronize the volumetric ray‑marching engine with a directional acoustic vector field derived from on‑set microphone arrays, enabling sound‑originated light ribbons to curve around obstacles and dynamically sculpt the mist geometry in three dimensions.",
-    "Implement a sub‑pixel micro‑foam displacement map driven by the gyroscopic gimbal's angular acceleration, allowing each rapid camera pivot to leave a transient, hyper‑sharp vortex trail that decays with a physically accurate turbulence diffusion curve."
+    "Integrate a real‑time thermal gradient map derived from actor skin temperature to modulate mist density, causing heat‑rich zones to bloom into luminous plumes that interact with the photon‑density field.",
+    "Employ a multi‑layered volumetric scattering cascade where acoustic‑vector light ribbons seed secondary micro‑foam particles that cascade downstream, creating fractal mist filaments that decay with a Kolmogorov turbulence profile.",
+    "Link the camera's focus distance to the actor's galvanic skin response, dynamically shifting depth‑of‑field to keep emotionally charged regions razor‑sharp while peripheral mist softens organically."
   ],
   "visual_avoid_rules": [
-    "No conventional key lighting; all illumination must arise from the mist's self‑emissive properties.",
-    "Prohibit any static LUT‑based color grading; hue shifts must remain fully procedural and data‑driven.",
-    "Disallow any frame‑level motion blur that could soften the micro‑foam edge definition."
+    "Do not revert to any baked illumination; all lighting must remain emergent from procedural mist dynamics.",
+    "Prohibit the use of pre‑rendered particle textures; micro‑foam must be generated algorithmically per frame.",
+    "Disallow any post‑process vignette or edge‑darkening that masks the fidelity of the mist’s volumetric edges."
   ],
-  "latest_upgrade_note": "Added biometric‑responsive mist pulsation and acoustic vector‑shaped light ribbons for deeper emotional immersion and spatially aware atmospheric dynamics.",
-  "updated_at": "2026-12-02T15:12:02.086638+00:00"
+  "latest_upgrade_note": "Added biometric‑driven thermal mist bloom and fractal filament cascades for richer, emotionally resonant atmospheric depth.",
+  "updated_at": "2026-12-03T12:52:55.986340+00:00"
 }
