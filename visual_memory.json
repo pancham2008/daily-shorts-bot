@@ -1,15 +1,14 @@
 {
-  "generation": 17,
+  "generation": 18,
   "master_visual_rules": [
-    "Integrate a real‑time thermal gradient map derived from actor skin temperature to modulate mist density, causing heat‑rich zones to bloom into luminous plumes that interact with the photon‑density field.",
-    "Employ a multi‑layered volumetric scattering cascade where acoustic‑vector light ribbons seed secondary micro‑foam particles that cascade downstream, creating fractal mist filaments that decay with a Kolmogorov turbulence profile.",
-    "Link the camera's focus distance to the actor's galvanic skin response, dynamically shifting depth‑of‑field to keep emotionally charged regions razor‑sharp while peripheral mist softens organically."
+    "Synchronize ambient wind vector data from on‑set anemometers with the volumetric scattering cascade, causing mist filaments to sway, stretch, and compress in real‑time, enhancing tactile realism.",
+    "Map the actor's respiration rate to a subtle oscillation in photon‑density field intensity, making each breath generate a faint pulse of luminescent mist that ripples outward.",
+    "Tie the lens aperture blade curvature to the live EEG alpha wave amplitude, dynamically altering bokeh shape to reflect mental calmness versus tension, enriching emotional depth."
   ],
   "visual_avoid_rules": [
-    "Do not revert to any baked illumination; all lighting must remain emergent from procedural mist dynamics.",
-    "Prohibit the use of pre‑rendered particle textures; micro‑foam must be generated algorithmically per frame.",
-    "Disallow any post‑process vignette or edge‑darkening that masks the fidelity of the mist’s volumetric edges."
+    "Never introduce static geometry shadows that intersect procedural mist; all shadows must be generated from the emergent light field.",
+    "Prohibit any frame‑rate dependent scaling of particle count; maintain constant micro‑foam density regardless of playback speed."
   ],
-  "latest_upgrade_note": "Added biometric‑driven thermal mist bloom and fractal filament cascades for richer, emotionally resonant atmospheric depth.",
-  "updated_at": "2026-12-03T12:52:55.986340+00:00"
+  "latest_upgrade_note": "Integrated live environmental wind and biometric breath cues to drive mist dynamics, delivering hyper‑responsive, emotionally synced atmospheric texture.",
+  "updated_at": "2026-12-04T12:53:27.796422+00:00"
 }
